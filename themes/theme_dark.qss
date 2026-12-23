@@ -1,0 +1,21 @@
+QMainWindow, QToolBar, QStatusBar {
+    background: #1e1f26;
+    color: #e6e6eb;
+    border: none;
+}
+QTreeView {
+    background: #262832;
+    color: #e6e6eb;
+    border: none;
+    font-size: 14px;
+}
+QTreeView::item { padding: 6px; }
+QTreeView::item:selected { background: #7c5cff; color: white; }
+QHeaderView::section {
+    background: #1e1f26;
+    color: #9a9cab;
+    border: none;
+    padding: 8px;
+}
+QToolButton { color: #e6e6eb; padding: 6px 12px; border-radius: 6px; }
+QToolButton:hover { background: #343746; }
