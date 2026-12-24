@@ -5,7 +5,7 @@ class Sidebar(QWidget):
         super().__init__()
 
         #Vertical layout
-        self.layout = QVBoxLayout(self)
+        self.sidebar_layout = QVBoxLayout(self)
 
         self.places = QListWidget()
 
@@ -16,8 +16,9 @@ class Sidebar(QWidget):
         self.places.addItem(QListWidgetItem("Video"))
         self.places.addItem(QListWidgetItem("Musica"))
 
-        self.layout.addWidget(self.places)
+        self.sidebar_layout.addWidget(self.places)
 
-        self.setFixedWidth(200)
+        self.setMinimumWidth(180)
+        self.setMaximumWidth(350)
 
             
