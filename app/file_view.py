@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import (QListWidget, QListWidgetItem)
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
 
 
 class FileView(QListWidget):
@@ -19,9 +20,7 @@ class FileView(QListWidget):
         self.setGridSize(QSize(130, 110))
 
         #Resize
-        self.setResizeMode(
-            QListWidget.ResizeMode.Adjust
-        )
+        self.setIconSize(QSize(64, 64))
 
         self.setFlow(
             QListWidget.Flow.LeftToRight
@@ -32,8 +31,28 @@ class FileView(QListWidget):
             QListWidget.SelectionMode.SingleSelection
         )
 
-        self.addItem("Documenti")
-        self.addItem("Immagini")
-        self.addItem("Download")
-        self.addItem("Musica")
-        self.addItem("Video")
+        documents = QListWidgetItem("Documenti")
+
+        documents.setIcon(
+            QIcon.fromTheme("folder-documents")
+        )
+
+        self.addItem(documents)
+        images = QListWidgetItem("Immagini")
+        images.setIcon(QIcon.fromTheme("folder-pictures"))
+        self.addItem(images)
+
+        # Create the Downloads item
+        downloads = QListWidgetItem("Download")
+        downloads.setIcon(QIcon.fromTheme("folder-download"))
+        self.addItem(downloads)
+
+        # Create the Music item
+        music = QListWidgetItem("Musica")
+        music.setIcon(QIcon.fromTheme("folder-music"))
+        self.addItem(music)
+
+        # Create the Videos item
+        videos = QListWidgetItem("Video")
+        videos.setIcon(QIcon.fromTheme("folder-videos"))
+        self.addItem(videos)
