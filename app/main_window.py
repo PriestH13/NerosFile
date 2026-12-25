@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import (QMainWindow,QSplitter,QWidget)
+from PySide6.QtWidgets import (QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget)
 from PySide6.QtCore import Qt
 
 from app.sidebar import Sidebar
@@ -14,6 +14,16 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("NerosFile")
         self.resize(1200, 750)
 
+        self.central_widget = QWidget()
+        self.main_layout = QVBoxLayout(self.central_widget)
+
+        #Creation navigation bar
+        self.navigation_layout = QVBoxLayout()
+
+        self.back_button = QPushButton("← Back")
+        self.navigation_layout.addWidget(self.back_button)
+        self.navigation_layout.addStretch()
+
         #Creation orientation horizontal splitter
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
 
@@ -27,3 +37,11 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(self.splitter)
 
+        #back button
+        self.back_button.clicked.connect(self.file_view.go_back)
+
+        #add widget
+        self.main_layout.addLayout(self.navigation_layout)
+        self.main_layout.addWidget(self.splitter)
+
+        self.setCentralWidget(self.central_widget)

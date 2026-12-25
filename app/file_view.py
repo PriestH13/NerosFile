@@ -8,6 +8,11 @@ class FileView(QListWidget):
     def __init__(self):
         super().__init__()
 
+        #History
+        self.history=[]
+        self.history_index=-1
+
+
         # Icon view
         self.setViewMode(QListWidget.ViewMode.IconMode)
 
@@ -25,7 +30,13 @@ class FileView(QListWidget):
         self.load_directory(Path.home())
 
     #Read directory
-    def load_directory(self, path):
+    def load_directory(self, path, add_history=True):
+        path = Path(path)
+
+        if add_history:
+            self.history = self.history[: self.history_index + 1]
+            self.history.append(path)
+            self.history_index += 1
 
         self.clear()
 
@@ -39,7 +50,13 @@ class FileView(QListWidget):
                 self.addItem(item)
     #Open folder-
     def open_folder(self, item):
-        folder_path= Path(item.data(Qt.ItemDataRole.UserRole))
+        folder_path = Path(item.data(Qt.ItemDataRole.UserRole))
+        self.load_directory(folder_path)
 
-        if folder_path.is_dir():
-            self.load_directory(folder_path)
+    #Add Button
+    def go_back(self):
+        if self.history_index > 0:
+            self.history_index -= 1
+
+        previous_path = self.history[self.history_index]
+        self.load_directory(previous_path, add_history=False)
