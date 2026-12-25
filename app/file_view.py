@@ -1,10 +1,13 @@
-from PySide6.QtWidgets import (QListWidget, QListWidgetItem)
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QListWidget, QListWidgetItem
+from PySide6.QtCore import QSize, Qt , Signal
 from PySide6.QtGui import QIcon
 from pathlib import Path
 
 
 class FileView(QListWidget):
+
+    navigation_changed = Signal(bool,bool)
+
     def __init__(self):
         super().__init__()
 
@@ -48,6 +51,11 @@ class FileView(QListWidget):
                 item.setData(Qt.ItemDataRole.UserRole, str(folder))
 
                 self.addItem(item)
+
+        self.navigation_changed.emit(
+            self.history_index>0,
+            self.history_index < len(self.history) - 1
+        )               
     #Open folder-
     def open_folder(self, item):
         folder_path = Path(item.data(Qt.ItemDataRole.UserRole))

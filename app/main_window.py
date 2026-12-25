@@ -53,3 +53,14 @@ class MainWindow(QMainWindow):
         self.main_layout.addWidget(self.splitter)
 
         self.setCentralWidget(self.central_widget)
+
+        #Connect navigation signals
+        self.file_view.navigation_changed.connect(self.update_navigation_buttons)
+        self.update_navigation_buttons(
+            self.file_view.history_index > 0,
+            self.file_view.history_index < len(self.file_view.history) - 1
+        )
+
+    def update_navigation_buttons(self, can_go_back, can_go_forward):
+        self.back_button.setEnabled(can_go_back)
+        self.forward_button.setEnabled(can_go_forward)
