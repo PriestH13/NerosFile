@@ -53,10 +53,23 @@ class FileView(QListWidget):
         folder_path = Path(item.data(Qt.ItemDataRole.UserRole))
         self.load_directory(folder_path)
 
-    #Add Button
+    #Add Button Back
     def go_back(self):
         if self.history_index > 0:
             self.history_index -= 1
 
         previous_path = self.history[self.history_index]
         self.load_directory(previous_path, add_history=False)
+
+    #Add Button Forward
+    def go_forward(self):
+        if self.history_index < len(self.history) - 1:
+            self.history_index += 1
+
+        next_path = self.history[self.history_index]
+        self.load_directory(next_path, add_history=False)
+
+    #Add Button Home
+    def go_home(self):
+        
+        self.load_directory(Path.home())

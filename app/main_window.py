@@ -21,7 +21,13 @@ class MainWindow(QMainWindow):
         self.navigation_layout = QVBoxLayout()
 
         self.back_button = QPushButton("← Back")
+        self.forward_button = QPushButton("Forward →")
+        self.home_button = QPushButton("Home")
+
         self.navigation_layout.addWidget(self.back_button)
+        self.navigation_layout.addWidget(self.forward_button)
+        self.navigation_layout.addWidget(self.home_button)
+
         self.navigation_layout.addStretch()
 
         #Creation orientation horizontal splitter
@@ -37,8 +43,10 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(self.splitter)
 
-        #back button
+        #back button home and forward button
         self.back_button.clicked.connect(self.file_view.go_back)
+        self.forward_button.clicked.connect(self.file_view.go_forward)
+        self.home_button.clicked.connect(self.file_view.go_home)
 
         #add widget
         self.main_layout.addLayout(self.navigation_layout)
