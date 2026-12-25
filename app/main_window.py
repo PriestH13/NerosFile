@@ -1,6 +1,9 @@
 from PySide6.QtWidgets import (QMainWindow,QSplitter,QWidget)
-from app.sidebar import Sidebar
 from PySide6.QtCore import Qt
+
+from app.sidebar import Sidebar
+from app.file_view import FileView
+
 
 
 class MainWindow(QMainWindow):
@@ -15,10 +18,10 @@ class MainWindow(QMainWindow):
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
 
         #Creation empty area
-        self.content = QWidget()
+        self.file_view = FileView()
 
         self.splitter.addWidget(Sidebar())
-        self.splitter.addWidget(self.content)
+        self.splitter.addWidget(self.file_view)
 
         self.splitter.setSizes([220, 980])
 
