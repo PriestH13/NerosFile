@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox
-from PySide6.QtCore import QSize, Qt , Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSize, Qt , Signal, QUrl
+from PySide6.QtGui import QIcon, QDesktopServices
 from pathlib import Path
 
 
@@ -12,28 +12,28 @@ class FileView(QListWidget):
     def __init__(self):
         super().__init__()
 
-        #History
+        #History.
         self.history=[]
         self.history_index=-1
 
 
-        # Icon view
+        # Icon view.
         self.setViewMode(QListWidget.ViewMode.IconMode)
 
-        #Icon dimensions
+        #Icon dimensions.
         self.setIconSize(QSize(64, 64))
         self.setGridSize(QSize(130, 110))
 
-        #Resize
+        #Resize.
         self.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.setFlow(QListWidget.Flow.LeftToRight)
 
-        #Selection mode
+        #Selection mode.
         self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self.itemDoubleClicked.connect(self.open_folder)
         self.load_directory(Path.home())
 
-    #Read directory
+    #Read directory.
     def load_directory(self, path, add_history=True):
         path = Path(path)
         if not path.is_dir():
@@ -62,7 +62,7 @@ class FileView(QListWidget):
             self.history_index += 1
 
         self.clear()
-
+        #Detection forder and file.
         for folder in sorted(path.iterdir(), key=lambda p: p.name.lower()):
             item= QListWidgetItem(folder.name)
 
@@ -81,12 +81,15 @@ class FileView(QListWidget):
             self.history_index < len(self.history) - 1
         )
         self.path_changed.emit(str(path))               
-    #Open folder-
+    #Open folder.
     def open_folder(self, item):
-        folder_path = Path(item.data(Qt.ItemDataRole.UserRole))
-        self.load_directory(folder_path)
+        item_path = Path(item.data(Qt.ItemDataRole.UserRole))
+        if item_path.is_dir():
+            self.load_directory(item_path)
+        elif item_path.is_file():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(item_path)))
 
-    #Add Button Back
+    #Add Button Back.
     def go_back(self):
         if self.history_index > 0:
             self.history_index -= 1
@@ -94,7 +97,7 @@ class FileView(QListWidget):
         previous_path = self.history[self.history_index]
         self.load_directory(previous_path, add_history=False)
 
-    #Add Button Forward
+    #Add Button Forward.
     def go_forward(self):
         if self.history_index < len(self.history) - 1:
             self.history_index += 1
@@ -102,7 +105,7 @@ class FileView(QListWidget):
         next_path = self.history[self.history_index]
         self.load_directory(next_path, add_history=False)
 
-    #Add Button Home
+    #Add Button Home.
     def go_home(self):
         
         self.load_directory(Path.home())
