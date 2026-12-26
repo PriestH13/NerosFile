@@ -65,6 +65,7 @@ class MainWindow(QMainWindow):
             self.file_view.history_index < len(self.file_view.history) - 1
         )
         self.file_view.path_changed.connect(self.address_bar.update_path)
+        self.address_bar.path_submitted.connect(self.file_view.load_directory)
 
     def update_navigation_buttons(self, can_go_back, can_go_forward):
         self.back_button.setEnabled(can_go_back)

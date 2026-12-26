@@ -36,6 +36,8 @@ class FileView(QListWidget):
     #Read directory
     def load_directory(self, path, add_history=True):
         path = Path(path)
+        if not path.is_dir():
+            return
 
         if add_history:
             self.history = self.history[: self.history_index + 1]
