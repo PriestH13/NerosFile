@@ -64,13 +64,17 @@ class FileView(QListWidget):
         self.clear()
 
         for folder in sorted(path.iterdir(), key=lambda p: p.name.lower()):
+            item= QListWidgetItem(folder.name)
+
             if folder.is_dir():
-                item = QListWidgetItem(folder.name)
                 item.setIcon(QIcon.fromTheme("folder"))
+            elif folder.is_file():
+                item.setIcon(QIcon.fromTheme("text-x-generic"))
+            else:
+                continue
+            item.setData(Qt.ItemDataRole.UserRole, str(folder))
+            self.addItem(item)
 
-                item.setData(Qt.ItemDataRole.UserRole, str(folder))
-
-                self.addItem(item)
 
         self.navigation_changed.emit(
             self.history_index>0,
