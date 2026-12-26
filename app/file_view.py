@@ -9,6 +9,7 @@ class FileView(QListWidget):
     navigation_changed = Signal(bool,bool)
     path_changed = Signal(str)
 
+    #Get file icon with QMimeDatabase.
     def get_file_icon(self, file_path):
 
         mime_type = self.mime_database.mimeTypeForFile(
@@ -34,7 +35,6 @@ class FileView(QListWidget):
         self.history=[]
         self.history_index=-1
 
-
         # Icon view.
         self.setViewMode(QListWidget.ViewMode.IconMode)
 
@@ -50,6 +50,7 @@ class FileView(QListWidget):
         self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self.itemDoubleClicked.connect(self.open_folder)
         self.load_directory(Path.home())
+
 
     #Read directory.
     def load_directory(self, path, add_history=True):
@@ -80,6 +81,7 @@ class FileView(QListWidget):
             self.history_index += 1
 
         self.clear()
+
         #Detection forder and file.
         for folder in sorted(path.iterdir(), key=lambda p: p.name.lower()):
             item= QListWidgetItem(folder.name)
@@ -98,7 +100,9 @@ class FileView(QListWidget):
             self.history_index>0,
             self.history_index < len(self.history) - 1
         )
-        self.path_changed.emit(str(path))               
+        self.path_changed.emit(str(path))
+
+
     #Open folder.
     def open_folder(self, item):
         item_path = Path(item.data(Qt.ItemDataRole.UserRole))
@@ -106,6 +110,8 @@ class FileView(QListWidget):
             self.load_directory(item_path)
         elif item_path.is_file():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(item_path)))
+
+
 
     #Add Button Back.
     def go_back(self):
@@ -115,6 +121,7 @@ class FileView(QListWidget):
         previous_path = self.history[self.history_index]
         self.load_directory(previous_path, add_history=False)
 
+
     #Add Button Forward.
     def go_forward(self):
         if self.history_index < len(self.history) - 1:
@@ -122,6 +129,7 @@ class FileView(QListWidget):
 
         next_path = self.history[self.history_index]
         self.load_directory(next_path, add_history=False)
+
 
     #Add Button Home.
     def go_home(self):
