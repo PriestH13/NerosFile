@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QListWidget, QListWidgetItem
+from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox
 from PySide6.QtCore import QSize, Qt , Signal
 from PySide6.QtGui import QIcon
 from pathlib import Path
@@ -37,6 +37,14 @@ class FileView(QListWidget):
     def load_directory(self, path, add_history=True):
         path = Path(path)
         if not path.is_dir():
+            QMessageBox.warning(self, "Error", "The specified directory does not exist or is not a folder.")
+            return
+        try:
+            folders=sorted(path.iterdir(), key=lambda p: p.name.lower())
+        except OSError as e:
+            QMessageBox.critical(
+            self,"Errore di accesso",f"Impossibile accedere alla directory:\n{error}")
+
             return
 
         if add_history:
