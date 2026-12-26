@@ -41,9 +41,18 @@ class FileView(QListWidget):
             return
         try:
             folders=sorted(path.iterdir(), key=lambda p: p.name.lower())
+
+        except PermissionError as error:
+            QMessageBox.warning(
+                self,
+                "Permission denied",
+                f"You do not have permission to access this folder:\n{error}"
+            )
+            return    
+        
         except OSError as error:
             QMessageBox.critical(
-            self,"Errore di accesso",f"Impossibile accedere alla directory:\n{error}")
+            self,"Error",f"Unable to access the directory:\n{error}")
 
             return
 
