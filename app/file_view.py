@@ -41,7 +41,7 @@ class FileView(QListWidget):
             return
         try:
             folders=sorted(path.iterdir(), key=lambda p: p.name.lower())
-        except OSError as e:
+        except OSError as error:
             QMessageBox.critical(
             self,"Errore di accesso",f"Impossibile accedere alla directory:\n{error}")
 

@@ -11,10 +11,12 @@ class Sidebar(QWidget):
 
         self.places.addItem(QListWidgetItem("Home"))
         self.places.addItem(QListWidgetItem("Desktop"))
+        self.places.addItem(QListWidgetItem("Scaricati"))
         self.places.addItem(QListWidgetItem("Documenti"))
         self.places.addItem(QListWidgetItem("Imnagini"))
         self.places.addItem(QListWidgetItem("Video"))
         self.places.addItem(QListWidgetItem("Musica"))
+        
 
         self.sidebar_layout.addWidget(self.places)
 
