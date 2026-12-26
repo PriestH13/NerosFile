@@ -24,6 +24,9 @@ class FileView(QListWidget):
         if icon.isNull():
             icon = QIcon.fromTheme(mime_type.genericIconName())
 
+        if icon.isNull():
+            icon = QIcon.fromTheme("application-octet-stream")
+
         return icon
 
     def __init__(self):
@@ -83,7 +86,7 @@ class FileView(QListWidget):
         self.clear()
 
         #Detection forder and file.
-        for folder in sorted(path.iterdir(), key=lambda p: p.name.lower()):
+        for folder in folders:
             item= QListWidgetItem(folder.name)
 
             if folder.is_dir():
