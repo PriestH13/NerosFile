@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox
-from PySide6.QtCore import QSize, Qt , Signal, QUrl
+from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase
 from PySide6.QtGui import QIcon, QDesktopServices
 from pathlib import Path
 
@@ -9,108 +9,26 @@ class FileView(QListWidget):
     navigation_changed = Signal(bool,bool)
     path_changed = Signal(str)
 
-    FILE_ICONS = {
-
-        # Documents
-        ".pdf": "application-pdf",
-        ".doc": "x-office-document",
-        ".docx": "x-office-document",
-        ".odt": "x-office-document",
-        ".rtf": "x-office-document",
-        ".txt": "text-x-generic",
-        ".md": "text-markdown",
-
-        # Spreadsheets
-        ".xls": "x-office-spreadsheet",
-        ".xlsx": "x-office-spreadsheet",
-        ".ods": "x-office-spreadsheet",
-        ".csv": "x-office-spreadsheet",
-
-        # Presentations
-        ".ppt": "x-office-presentation",
-        ".pptx": "x-office-presentation",
-        ".odp": "x-office-presentation",
-
-        # Images
-        ".png": "image-x-generic",
-        ".jpg": "image-x-generic",
-        ".jpeg": "image-x-generic",
-        ".gif": "image-x-generic",
-        ".webp": "image-x-generic",
-        ".bmp": "image-x-generic",
-        ".svg": "image-x-generic",
-        ".tiff": "image-x-generic",
-        ".ico": "image-x-generic",
-        ".heic": "image-x-generic",
-        ".raw": "image-x-generic",
-
-        # Videos
-        ".mp4": "video-x-generic",
-        ".mkv": "video-x-generic",
-        ".avi": "video-x-generic",
-        ".mov": "video-x-generic",
-        ".webm": "video-x-generic",
-        ".wmv": "video-x-generic",
-        ".flv": "video-x-generic",
-        ".mpeg": "video-x-generic",
-
-        # Audio
-        ".mp3": "audio-x-generic",
-        ".wav": "audio-x-generic",
-        ".flac": "audio-x-generic",
-        ".ogg": "audio-x-generic",
-        ".aac": "audio-x-generic",
-        ".m4a": "audio-x-generic",
-        ".wma": "audio-x-generic",
-
-        # Archives
-        ".zip": "package-x-generic",
-        ".rar": "package-x-generic",
-        ".7z": "package-x-generic",
-        ".tar": "package-x-generic",
-        ".gz": "package-x-generic",
-        ".bz2": "package-x-generic",
-        ".xz": "package-x-generic",
-        ".iso": "media-optical",
-
-        # Programming
-        ".py": "text-x-python",
-        ".pyw": "text-x-python",
-        ".js": "text-x-script",
-        ".ts": "text-x-script",
-        ".html": "text-html",
-        ".css": "text-css",
-        ".json": "application-json",
-        ".xml": "text-xml",
-        ".sql": "text-x-script",
-        ".sh": "text-x-script",
-        ".c": "text-x-csrc",
-        ".cpp": "text-x-c++src",
-        ".h": "text-x-chdr",
-        ".java": "text-x-java",
-        ".dart": "text-x-script",
-
-        # Other
-        ".exe": "application-x-executable",
-        ".deb": "application-x-deb",
-        ".rpm": "application-x-rpm",
-        ".apk": "application-x-executable",
-        ".ttf": "font-x-generic",
-        ".otf": "font-x-generic",
-        ".log": "text-x-log",
-    }
     def get_file_icon(self, file_path):
-        extension = file_path.suffix.lower()
-        icon_name = self.FILE_ICONS.get(extension, "unknown")
 
-        print(f"File: {file_path.name} | Icon: {icon_name}")
+        mime_type = self.mime_database.mimeTypeForFile(
+            str(file_path),
+            QMimeDatabase.MatchMode.MatchExtension
+        )
+
+        icon_name = mime_type.iconName()
 
         icon = QIcon.fromTheme(icon_name)
+
+        if icon.isNull():
+            icon = QIcon.fromTheme(mime_type.genericIconName())
 
         return icon
 
     def __init__(self):
         super().__init__()
+
+        self.mime_database = QMimeDatabase()
 
         #History.
         self.history=[]
