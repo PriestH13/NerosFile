@@ -50,7 +50,7 @@ class FileView(QListWidget):
         self.setFlow(QListWidget.Flow.LeftToRight)
 
         #Selection mode.
-        self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        self.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.itemDoubleClicked.connect(self.open_folder)
         self.load_directory(Path.home())
 
@@ -62,7 +62,7 @@ class FileView(QListWidget):
             QMessageBox.warning(self, "Error", "The specified directory does not exist or is not a folder.")
             return
         try:
-            folders=sorted(path.iterdir(), key=lambda p: p.name.lower())
+            folders=sorted(path.iterdir(), key=lambda p:(not p.is_dir(), p.name.lower()))
 
         except PermissionError as error:
             QMessageBox.warning(
