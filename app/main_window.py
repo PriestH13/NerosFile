@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt
 
 from app.sidebar import Sidebar
 from app.file_view import FileView
+from app.address_bar import AddressBar
 
 
 
@@ -10,6 +11,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
+
+        self.address_bar = AddressBar()
 
         self.setWindowTitle("NerosFile")
         self.resize(1200, 750)
@@ -27,6 +30,7 @@ class MainWindow(QMainWindow):
         self.navigation_layout.addWidget(self.back_button)
         self.navigation_layout.addWidget(self.forward_button)
         self.navigation_layout.addWidget(self.home_button)
+        self.navigation_layout.addWidget(self.address_bar)
 
         self.navigation_layout.addStretch()
 
@@ -60,6 +64,7 @@ class MainWindow(QMainWindow):
             self.file_view.history_index > 0,
             self.file_view.history_index < len(self.file_view.history) - 1
         )
+        self.file_view.path_changed.connect(self.address_bar.update_path)
 
     def update_navigation_buttons(self, can_go_back, can_go_forward):
         self.back_button.setEnabled(can_go_back)

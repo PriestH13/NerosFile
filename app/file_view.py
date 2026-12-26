@@ -7,6 +7,7 @@ from pathlib import Path
 class FileView(QListWidget):
 
     navigation_changed = Signal(bool,bool)
+    path_changed = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -55,7 +56,8 @@ class FileView(QListWidget):
         self.navigation_changed.emit(
             self.history_index>0,
             self.history_index < len(self.history) - 1
-        )               
+        )
+        self.path_changed.emit(str(path))               
     #Open folder-
     def open_folder(self, item):
         folder_path = Path(item.data(Qt.ItemDataRole.UserRole))
