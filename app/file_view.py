@@ -222,7 +222,7 @@ class FileView(QListWidget):
                 self.load_directory(item_path.parent, add_history=False)
             except OSError as error:
                 QMessageBox.warning(self, "Error", f"'Unable to delete the item:/n{error}'" )
-                
+
     #multiple-item deletion
     def delete_selected_items(self):
 
@@ -237,7 +237,7 @@ class FileView(QListWidget):
         confirmation = QMessageBox.question(
             self,
             "Confirm deletion",
-            f"Do you want to permanently delete {len(selected_paths)} elements?",
+            f"Do you want to permanently delete {len(selected_paths)} elements, including all folder contents?",
             QMessageBox.StandardButton.Yes |
             QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
@@ -250,13 +250,23 @@ class FileView(QListWidget):
 
         for item_path in selected_paths:
             try:
-                if item_path.is_dir():
-                    item_path.rmdir()
+                if item_path.is_dir() and not item_path.is_symlink():
+                    shutil.rmtree(item_path)
                 else:
                     item_path.unlink()
 
             except OSError as error:
                 errors.append(f"{item_path.name}: {error}")
+
+        self.load_directory(self.current_path, add_history=False)
+
+        if errors:
+            QMessageBox.warning(
+                self,
+                "Deletion errors",
+                "\n".join(errors)
+            )
+
 
         self.load_directory(self.current_path, add_history=False)
 
