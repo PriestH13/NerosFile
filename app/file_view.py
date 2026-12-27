@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox
+from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog
 from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase
 from PySide6.QtGui import QIcon, QDesktopServices
 from pathlib import Path
@@ -132,6 +132,7 @@ class FileView(QListWidget):
         menu=ContextMenu(item_path, self)
         menu.open_action.triggered.connect(lambda: self.open_folder(item))
         menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
+        menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
         menu.exec(self.viewport().mapToGlobal(position))
 
     #Add propeties menu.
@@ -166,7 +167,26 @@ class FileView(QListWidget):
                 f"Impossibile leggere le proprietà:\n{error}"
             )
 
+    #Add rename.
+    def rename_item(self, item_path):
+        new_name, confirmed = QInputDialog.getText(self, "Rename", "Insert new name", text=item_path.name)
 
+        if not confirmed or not new_name.strip():
+            return
+        new_name = new_name.strip()
+        new_path = item_path.with_name(new_name)
+        if new_path.exists():
+            QMessageBox.warning(self, "Error", "A file or folder with this name already exists.")
+            return
+        try:
+            item_path.rename(new_path)
+            self.load_directory(item_path.parent, add_history=False)
+        except OSError as error:
+            QMessageBox.warning(
+                self,
+                "Error",
+                f"Unable to rename the item:\n{error}"
+            )
 
 
     #Add Button Back.
