@@ -1,11 +1,12 @@
-import shutil
 
-from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog
+from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog, QApplication
 from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase
-from PySide6.QtGui import QIcon, QDesktopServices
+from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence
 from pathlib import Path
 from app.context_menu import ContextMenu
 from datetime import datetime
+from core.file_manager import FileManager
+from core.clipboard_manager import ClipboardManager
 
 
 class FileView(QListWidget):
@@ -36,6 +37,9 @@ class FileView(QListWidget):
     def __init__(self):
         super().__init__()
 
+        self.file_manager= FileManager()
+        self.clipboard_manager = ClipboardManager()
+
         #context menu.
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
@@ -60,10 +64,11 @@ class FileView(QListWidget):
         #Selection mode.
         self.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.itemDoubleClicked.connect(self.open_folder)
+
+
         self.load_directory(Path.home())
-        # Clipboard.
-        self.clipboard_paths = []
-        self.clipboard_operation = None
+   
+
 
     #Read directory.
     def load_directory(self, path, add_history=True):
@@ -133,7 +138,7 @@ class FileView(QListWidget):
             return
         if not item.isSelected():
             self.clearSelection()
-            item.isSelected(True)
+            item.setSelected(True)
             
         self.setCurrentItem(item)
 
@@ -145,7 +150,7 @@ class FileView(QListWidget):
         menu.delete_action.triggered.connect(self.delete_selected_items)
         menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
         menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
-        menu.paste_action.setEnabled(bool(self.clipboard_paths))
+        menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -250,10 +255,7 @@ class FileView(QListWidget):
 
         for item_path in selected_paths:
             try:
-                if item_path.is_dir() and not item_path.is_symlink():
-                    shutil.rmtree(item_path)
-                else:
-                    item_path.unlink()
+                self.file_manager.delete_item(item_path)
 
             except OSError as error:
                 errors.append(f"{item_path.name}: {error}")
@@ -267,67 +269,57 @@ class FileView(QListWidget):
                 "\n".join(errors)
             )
 
+    #Add copy and cut
+    def copy_item(self, item_path=None):
+
+        selected_paths = [
+            Path(item.data(Qt.ItemDataRole.UserRole))
+            for item in self.selectedItems()
+        ]
+
+        if not selected_paths:
+            return
+
+        self.clipboard_manager.copy_paths(selected_paths)
+
+
+    def cut_item(self, item_path=None):
+
+        self.clipboard_paths = [
+            Path(item.data(Qt.ItemDataRole.UserRole))
+            for item in self.selectedItems()
+        ]
+
+        self.clipboard_operation = "cut"
+
+
+    def paste_item(self):
+
+        clipboard_paths = self.clipboard_manager.get_paths()
+
+        if not clipboard_paths:
+            return
+
+        errors = []
+
+        for source in clipboard_paths:
+
+            destination = self.current_path / source.name
+
+            try:
+                self.file_manager.copy_item(source, destination)
+
+            except OSError as error:
+                errors.append(f"{source.name}: {error}")
 
         self.load_directory(self.current_path, add_history=False)
 
         if errors:
             QMessageBox.warning(
                 self,
-                "Deletion errors",
+                "File operation errors",
                 "\n".join(errors)
             )
-
-    #Add copy and cut
-    def copy_item(self, item_path):
-        self.clipboard_paths=[ Path(item.data(Qt.ItemDataRole.UserRole)
-        for item in self.selectedItems())
-        ]
-
-        self.clipboard_operation ="copy"
-
-    def cut_item(self,item_path):
-        self.clipboard_paths=[ Path(item.data(Qt.ItemDataRole.UserRole)
-                for item in self.selectedItems())
-                ]
-        
-        self.clipboard_operation ="cut"
-            
-    #Add previsor paste
-    def paste_item(self):
-
-        if self.clipboard_path is None:
-            return
-
-        try:
-            for source in self.clipboard_paths:
-
-                destination= self.current_path / source.name
-
-                if destination.exists():
-                    QMessageBox.warning(
-                        self,
-                        "Error", f"An element named '{source.name}' already exists."
-                    )
-                    continue
-                if self.clipboard_operation == "copy":
-                    if source.is_dir():
-                        shutil.copytree(source, destination)
-                    else:
-                        shutil.copy2(source, destination)
-                elif self.clipboard_operation=="cut":
-                    source.rename(destination)
-
-                if self.clipboard_operation == "cut":
-                    self.clipboard_paths.clear()
-                    self.clipboard_operation = None
-
-                self.load_directory(self.current_path, add_history=False)
-        except OSError as error:
-            QMessageBox.warning(
-            self,
-            "Error",
-            f"Unable to complete the operation:\n{error}"
-        )
 
     
     #Add Button Back.

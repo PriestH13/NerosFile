@@ -45,8 +45,6 @@ class MainWindow(QMainWindow):
 
         self.splitter.setSizes([220, 980])
 
-        self.setCentralWidget(self.splitter)
-
         #back button home and forward button
         self.back_button.clicked.connect(self.file_view.go_back)
         self.forward_button.clicked.connect(self.file_view.go_forward)
