@@ -2,6 +2,8 @@ from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox
 from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase
 from PySide6.QtGui import QIcon, QDesktopServices
 from pathlib import Path
+from app.context_menu import ContextMenu
+from datetime import datetime
 
 
 class FileView(QListWidget):
@@ -31,6 +33,10 @@ class FileView(QListWidget):
 
     def __init__(self):
         super().__init__()
+
+        #context menu.
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self.show_context_menu)
 
         self.mime_database = QMimeDatabase()
 
@@ -113,6 +119,53 @@ class FileView(QListWidget):
             self.load_directory(item_path)
         elif item_path.is_file():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(item_path)))
+
+    #context menu part.
+
+    def show_context_menu(self, position):
+        item = self.itemAt(position)
+        if item is None:
+            return
+        self.setCurrentItem(item)
+
+        item_path = Path(item.data(Qt.ItemDataRole.UserRole))
+        menu=ContextMenu(item_path, self)
+        menu.open_action.triggered.connect(lambda: self.open_folder(item))
+        menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
+        menu.exec(self.viewport().mapToGlobal(position))
+
+    #Add propeties menu.
+    def show_properties(self, item_path):
+        try:
+            file_info = item_path.stat()
+
+            item_type = "Cartella" if item_path.is_dir() else "File"
+
+            size = file_info.st_size
+
+            modified = datetime.fromtimestamp(file_info.st_mtime).strftime("%d/%m/%Y %H:%M:%S")
+
+            information = (
+                f"Nome: {item_path.name}\n"
+                f"Tipo: {item_type}\n"
+                f"Percorso: {item_path}\n"
+                f"Dimensione: {size:,} byte\n"
+                f"Ultima modifica: {modified}"
+            )
+
+            QMessageBox.information(
+                self,
+                "Proprietà",
+                information
+            )
+
+        except OSError as error:
+            QMessageBox.warning(
+                self,
+                "Errore",
+                f"Impossibile leggere le proprietà:\n{error}"
+            )
+
 
 
 
