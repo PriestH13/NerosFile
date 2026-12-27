@@ -76,6 +76,7 @@ class FileView(QListWidget):
 
 
     #Read directory.
+   
     def load_directory(self, path, add_history=True):
 
         path = Path(path).expanduser()
@@ -87,7 +88,7 @@ class FileView(QListWidget):
                     "Error",
                     "The specified directory does not exist or is not a folder."
                 )
-                return
+                return False
 
             entries = self.file_manager.sort_items(
                 path.iterdir(),
@@ -107,7 +108,7 @@ class FileView(QListWidget):
                 "Permission denied",
                 f"You do not have permission to access this folder:\n{error}"
             )
-            return
+            return False
 
         except OSError as error:
             QMessageBox.critical(
@@ -115,7 +116,7 @@ class FileView(QListWidget):
                 "Error",
                 f"Unable to access the directory:\n{error}"
             )
-            return
+            return False
 
         # Update navigation history
         if add_history:
@@ -156,6 +157,9 @@ class FileView(QListWidget):
         )
 
         self.path_changed.emit(str(path))
+
+        return True
+
 
 
     #Open folder.
@@ -249,27 +253,6 @@ class FileView(QListWidget):
 
         self.rename_item(item_path)
             
-    #Add delete/Sigle deletion
-    def delete_item(self, item_path):
-            confirmation = QMessageBox.question(
-                self,
-                "Confirm deletion",
-                f'Do you want to permanently delete "{item_path.name}"?',
-                QMessageBox.StandardButton.Yes | 
-                QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No)
-            
-            if confirmation !=QMessageBox.StandardButton.Yes:
-                return
-            try:
-                if item_path.is_dir():
-                    item_path.rmdir()
-                else:
-                    item_path.unlink()
-                self.load_directory(item_path.parent, add_history=False)
-            except OSError as error:
-                QMessageBox.warning(self, "Error", f"'Unable to delete the item:/n{error}'" )
-
     #multiple-item deletion
     def delete_selected_items(self):
 
@@ -312,12 +295,16 @@ class FileView(QListWidget):
             )
 
     #Add copy and cut
+
     def copy_item(self, item_path=None):
 
-        selected_paths = [
-            Path(item.data(Qt.ItemDataRole.UserRole))
-            for item in self.selectedItems()
-        ]
+        if item_path is not None:
+            selected_paths = [Path(item_path)]
+        else:
+            selected_paths = [
+                Path(item.data(Qt.ItemDataRole.UserRole))
+                for item in self.selectedItems()
+            ]
 
         if not selected_paths:
             return
@@ -327,15 +314,20 @@ class FileView(QListWidget):
 
     def cut_item(self, item_path=None):
 
-        selected_paths = [
-            Path(item.data(Qt.ItemDataRole.UserRole))
-            for item in self.selectedItems()
-        ]
+        if item_path is not None:
+            selected_paths = [Path(item_path)]
+        else:
+            selected_paths = [
+                Path(item.data(Qt.ItemDataRole.UserRole))
+                for item in self.selectedItems()
+            ]
 
         if not selected_paths:
             return
 
         self.clipboard_manager.cut_paths(selected_paths)
+
+
 
 
     def paste_item(self):
@@ -352,20 +344,33 @@ class FileView(QListWidget):
 
         for source in clipboard_paths:
 
+            source = Path(source)
             destination = self.current_path / source.name
 
             try:
-                if operation == "cut":
+                # Prevent copying or moving. 
+                if source.resolve() == destination.resolve():
+                    continue
 
-                    if source.resolve() == destination.resolve():
+                # Prevent copying or moving a directory.
+                if source.is_dir() and not source.is_symlink():
+
+                    if destination.resolve().is_relative_to(source.resolve()):
+                        errors.append(
+                            f"{source.name}: Cannot place a folder inside itself."
+                        )
+                        if operation == "cut":
+                            remaining_paths.append(source)
                         continue
 
+                if operation == "cut":
                     self.file_manager.move_item(source, destination)
 
                 else:
                     self.file_manager.copy_item(source, destination)
 
             except OSError as error:
+
                 errors.append(f"{source.name}: {error}")
 
                 if operation == "cut":
@@ -386,25 +391,40 @@ class FileView(QListWidget):
                 "File operation errors",
                 "\n".join(errors)
             )
-
     
-    #Add Button Back.
+    #Add Back.
     def go_back(self):
-        if self.history_index > 0:
-            self.history_index -= 1
 
-        previous_path = self.history[self.history_index]
-        self.load_directory(previous_path, add_history=False)
+        if self.history_index <= 0:
+            return
 
+        previous_index = self.history_index - 1
+        previous_path = self.history[previous_index]
 
-    #Add Button Forward.
+        if self.load_directory(previous_path, add_history=False):
+            self.history_index = previous_index
+
+            self.navigation_changed.emit(
+                self.history_index > 0,
+                self.history_index < len(self.history) - 1
+            )
+
+    #Add  Forward.
     def go_forward(self):
-        if self.history_index < len(self.history) - 1:
-            self.history_index += 1
 
-        next_path = self.history[self.history_index]
-        self.load_directory(next_path, add_history=False)
+        if self.history_index >= len(self.history) - 1:
+            return
 
+        next_index = self.history_index + 1
+        next_path = self.history[next_index]
+
+        if self.load_directory(next_path, add_history=False):
+            self.history_index = next_index
+
+            self.navigation_changed.emit(
+                self.history_index > 0,
+                self.history_index < len(self.history) - 1
+            )
 
     #Add Button Home.
     def go_home(self):

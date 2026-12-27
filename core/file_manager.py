@@ -1,43 +1,70 @@
+
 import shutil
 from pathlib import Path
+
 
 class FileManager:
 
     def copy_item(self, source, destination):
+
         source = Path(source)
         destination = Path(destination)
 
-        if not source.exists():
+        # Check whether the source exists, including broken symlinks
+        if not source.exists() and not source.is_symlink():
             raise FileNotFoundError(source)
 
-        if destination.exists():
+        # Check whether the destination already exists
+        if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
 
+        # Copy directories while preserving symbolic links inside them
         if source.is_dir() and not source.is_symlink():
-            shutil.copytree(source, destination)
+            shutil.copytree(
+                source,
+                destination,
+                symlinks=True
+            )
+
+        # Copy symbolic links without following them
+        elif source.is_symlink():
+            shutil.copy2(
+                source,
+                destination,
+                follow_symlinks=False
+            )
+
+        # Copy regular files
         else:
             shutil.copy2(source, destination)
 
     def move_item(self, source, destination):
+
         source = Path(source)
         destination = Path(destination)
 
-        if not source.exists():
+        if not source.exists() and not source.is_symlink():
             raise FileNotFoundError(source)
 
-        if destination.exists():
+        if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
 
         shutil.move(str(source), str(destination))
 
     def delete_item(self, item_path):
+
         item_path = Path(item_path)
 
         if not item_path.exists() and not item_path.is_symlink():
             raise FileNotFoundError(item_path)
 
-        if item_path.is_dir() and not item_path.is_symlink():
+        # Remove the symbolic link, not its target
+        if item_path.is_symlink():
+            item_path.unlink()
+
+        elif item_path.is_dir():
             shutil.rmtree(item_path)
+
         else:
             item_path.unlink()
 
@@ -84,7 +111,9 @@ class FileManager:
                 return entry.suffix.lower()
 
             else:
-                raise ValueError(f"Unsupported sorting option: {sort_by}")
+                raise ValueError(
+                    f"Unsupported sorting option: {sort_by}"
+                )
 
         except OSError:
             return 0 if sort_by in ("size", "date") else ""

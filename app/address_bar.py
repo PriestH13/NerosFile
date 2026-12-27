@@ -9,14 +9,15 @@ class AddressBar(QLineEdit):
         super().__init__()
 
         self.setPlaceholderText("Enter a path...")
-        self.clearButtonEnabled = True
+        self.setClearButtonEnabled(True)
 
-        self.returnPressed.connect(self.subbmit_path)
+        self.returnPressed.connect(self.submit_path)
 
     def update_path(self, path):
         self.setText(str(path))
 
-    def subbmit_path(self):
-        path= self.text().strip()
+    def submit_path(self):
+        path = self.text().strip()
+
         if path:
             self.path_submitted.emit(path)
