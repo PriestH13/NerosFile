@@ -1,5 +1,6 @@
-from PySide6.QtWidgets import (QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget)
+from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QShortcut, QKeySequence
 
 from app.sidebar import Sidebar
 from app.file_view import FileView
@@ -59,12 +60,51 @@ class MainWindow(QMainWindow):
         #Connect navigation signals
         self.file_view.navigation_changed.connect(self.update_navigation_buttons)
         self.update_navigation_buttons(
-            self.file_view.history_index > 0,
-            self.file_view.history_index < len(self.file_view.history) - 1
-        )
+        self.file_view.history_index > 0,
+        self.file_view.history_index < len(self.file_view.history) - 1)
         self.file_view.path_changed.connect(self.address_bar.update_path)
         self.address_bar.path_submitted.connect(self.file_view.load_directory)
+        self.setup_shortcuts()
 
     def update_navigation_buttons(self, can_go_back, can_go_forward):
         self.back_button.setEnabled(can_go_back)
         self.forward_button.setEnabled(can_go_forward)
+
+    def setup_shortcuts(self):
+
+        self.file_shortcuts=[]
+
+        shortcuts= [
+        ("Ctrl+C", self.file_view.copy_item),
+        ("Ctrl+X", self.file_view.cut_item),
+        ("Ctrl+V", self.file_view.paste_item),
+        ("Ctrl+A", self.file_view.selectAll),
+        ("F2", self.file_view.rename_selected_item),
+        ("Delete", self.file_view.delete_selected_items),
+        ("F5", lambda: self.file_view.load_directory(
+            self.file_view.current_path,
+            add_history=False
+        )),
+    ]
+        for key,callback in shortcuts:
+            shortcuts= QShortcut(QKeySequence(key), self.file_view)
+            shortcuts.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcuts.activated.connect(callback)
+            self.file_shortcuts.append(shortcuts)
+        navigation_shortcuts = [
+        ("Alt+Left", self.file_view.go_back),
+        ("Alt+Right", self.file_view.go_forward),
+        ("Alt+Home", self.file_view.go_home),
+        ("Ctrl+L", self.focus_address_bar),
+        ]
+
+        for key, callback in navigation_shortcuts:
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.activated.connect(callback)
+            self.file_shortcuts.append(shortcut)
+
+    def focus_address_bar(self):
+        self.address_bar.setFocus()
+        self.address_bar.selectAll()
+        
+

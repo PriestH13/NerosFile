@@ -37,6 +37,7 @@ class FileView(QListWidget):
     def __init__(self):
         super().__init__()
 
+
         self.file_manager= FileManager()
         self.clipboard_manager = ClipboardManager()
 
@@ -162,7 +163,6 @@ class FileView(QListWidget):
 
         menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
         menu.paste_action.triggered.connect(self.paste_item)
-        menu.exec(self.viewport().mapToGlobal(position))
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -219,6 +219,18 @@ class FileView(QListWidget):
                 "Error",
                 f"Unable to rename the item:\n{error}"
             )
+
+    def rename_selected_item(self):
+
+        selected_items = self.selectedItems()
+
+        if len(selected_items) != 1:
+            return
+
+        item_path = Path(selected_items[0].data(Qt.ItemDataRole.UserRole))
+
+        self.rename_item(item_path)
+            
     #Add delete/Sigle deletion
     def delete_item(self, item_path):
             confirmation = QMessageBox.question(
