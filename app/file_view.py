@@ -133,24 +133,36 @@ class FileView(QListWidget):
     #context menu part.
 
     def show_context_menu(self, position):
-        item = self.itemAt(position)
-        if item is None:
-            return
-        if not item.isSelected():
-            self.clearSelection()
-            item.setSelected(True)
-            
-        self.setCurrentItem(item)
 
-        item_path = Path(item.data(Qt.ItemDataRole.UserRole))
-        menu=ContextMenu(item_path, self)
-        menu.open_action.triggered.connect(lambda: self.open_folder(item))
-        menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
-        menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
-        menu.delete_action.triggered.connect(self.delete_selected_items)
-        menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
-        menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
+        item = self.itemAt(position)
+
+        if item is not None:
+
+            if not item.isSelected():
+                self.clearSelection()
+                item.setSelected(True)
+
+            self.setCurrentItem(item)
+
+            item_path = Path(item.data(Qt.ItemDataRole.UserRole))
+
+        else:
+            item_path = None
+
+        menu = ContextMenu(item_path, self)
+
+        if item is not None:
+
+            menu.open_action.triggered.connect(lambda: self.open_folder(item))
+            menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
+            menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
+            menu.delete_action.triggered.connect(self.delete_selected_items)
+            menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
+            menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
+
         menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
+        menu.paste_action.triggered.connect(self.paste_item)
+        menu.exec(self.viewport().mapToGlobal(position))
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -285,12 +297,15 @@ class FileView(QListWidget):
 
     def cut_item(self, item_path=None):
 
-        self.clipboard_paths = [
+        selected_paths = [
             Path(item.data(Qt.ItemDataRole.UserRole))
             for item in self.selectedItems()
         ]
 
-        self.clipboard_operation = "cut"
+        if not selected_paths:
+            return
+
+        self.clipboard_manager.cut_paths(selected_paths)
 
 
     def paste_item(self):
@@ -300,17 +315,38 @@ class FileView(QListWidget):
         if not clipboard_paths:
             return
 
+        operation = self.clipboard_manager.get_operation()
+
         errors = []
+        remaining_paths = []
 
         for source in clipboard_paths:
 
             destination = self.current_path / source.name
 
             try:
-                self.file_manager.copy_item(source, destination)
+                if operation == "cut":
+
+                    if source.resolve() == destination.resolve():
+                        continue
+
+                    self.file_manager.move_item(source, destination)
+
+                else:
+                    self.file_manager.copy_item(source, destination)
 
             except OSError as error:
                 errors.append(f"{source.name}: {error}")
+
+                if operation == "cut":
+                    remaining_paths.append(source)
+
+        if operation == "cut":
+
+            if remaining_paths:
+                self.clipboard_manager.cut_paths(remaining_paths)
+            else:
+                self.clipboard_manager.clear()
 
         self.load_directory(self.current_path, add_history=False)
 
