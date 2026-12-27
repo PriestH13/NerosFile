@@ -131,6 +131,10 @@ class FileView(QListWidget):
         item = self.itemAt(position)
         if item is None:
             return
+        if not item.isSelected():
+            self.clearSelection()
+            item.isSelected(True)
+            
         self.setCurrentItem(item)
 
         item_path = Path(item.data(Qt.ItemDataRole.UserRole))
@@ -138,7 +142,7 @@ class FileView(QListWidget):
         menu.open_action.triggered.connect(lambda: self.open_folder(item))
         menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
         menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
-        menu.delete_action.triggered.connect(lambda: self.delete_item(item_path))
+        menu.delete_action.triggered.connect(self.delete_selected_items)
         menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
         menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
         menu.paste_action.setEnabled(bool(self.clipboard_paths))
@@ -198,7 +202,7 @@ class FileView(QListWidget):
                 "Error",
                 f"Unable to rename the item:\n{error}"
             )
-    #Add delete
+    #Add delete/Sigle deletion
     def delete_item(self, item_path):
             confirmation = QMessageBox.question(
                 self,
@@ -218,6 +222,50 @@ class FileView(QListWidget):
                 self.load_directory(item_path.parent, add_history=False)
             except OSError as error:
                 QMessageBox.warning(self, "Error", f"'Unable to delete the item:/n{error}'" )
+                
+    #multiple-item deletion
+    def delete_selected_items(self):
+
+        selected_paths = [
+            Path(item.data(Qt.ItemDataRole.UserRole))
+            for item in self.selectedItems()
+        ]
+
+        if not selected_paths:
+            return
+
+        confirmation = QMessageBox.question(
+            self,
+            "Confirm deletion",
+            f"Do you want to permanently delete {len(selected_paths)} elements?",
+            QMessageBox.StandardButton.Yes |
+            QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if confirmation != QMessageBox.StandardButton.Yes:
+            return
+
+        errors = []
+
+        for item_path in selected_paths:
+            try:
+                if item_path.is_dir():
+                    item_path.rmdir()
+                else:
+                    item_path.unlink()
+
+            except OSError as error:
+                errors.append(f"{item_path.name}: {error}")
+
+        self.load_directory(self.current_path, add_history=False)
+
+        if errors:
+            QMessageBox.warning(
+                self,
+                "Deletion errors",
+                "\n".join(errors)
+            )
 
     #Add copy and cut
     def copy_item(self, item_path):
