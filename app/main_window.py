@@ -98,6 +98,7 @@ class MainWindow(QMainWindow):
         ("Alt+Right", self.file_view.go_forward),
         ("Alt+Home", self.file_view.go_home),
         ("Ctrl+L", self.focus_address_bar),
+        ("Ctrl+H", self.file_view.toggle_hidden_files)
         ]
 
         for key, callback in navigation_shortcuts:
@@ -111,11 +112,7 @@ class MainWindow(QMainWindow):
 
     def open_sidebar_location(self, item):
 
-        print("Sidebar clicked:", item.text())
-
         directory = item.data(Qt.ItemDataRole.UserRole)
-
-        print("Directory:", directory)
 
         if directory:
             self.file_view.load_directory(directory)

@@ -1,6 +1,6 @@
 
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog, QApplication
-from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase
+from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo
 from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence
 from pathlib import Path
 from app.context_menu import ContextMenu
@@ -66,6 +66,7 @@ class FileView(QListWidget):
         self.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.itemDoubleClicked.connect(self.open_folder)
 
+        self.show_hidden_files = False
 
         self.load_directory(Path.home())
    
@@ -73,12 +74,28 @@ class FileView(QListWidget):
 
     #Read directory.
     def load_directory(self, path, add_history=True):
-        path = Path(path)
-        if not path.is_dir():
-            QMessageBox.warning(self, "Error", "The specified directory does not exist or is not a folder.")
-            return
+
+        path = Path(path).expanduser()
+
         try:
-            folders=sorted(path.iterdir(), key=lambda p:(not p.is_dir(), p.name.lower()))
+            if not path.is_dir():
+                QMessageBox.warning(
+                    self,
+                    "Error",
+                    "The specified directory does not exist or is not a folder."
+                )
+                return
+
+            entries = sorted(
+                path.iterdir(),
+                key=lambda p: (not p.is_dir(), p.name.lower())
+            )
+
+            # Filter hidden files
+            entries = [
+                entry for entry in entries
+                if self.show_hidden_files or not QFileInfo(str(entry)).isHidden()
+            ]
 
         except PermissionError as error:
             QMessageBox.warning(
@@ -86,41 +103,55 @@ class FileView(QListWidget):
                 "Permission denied",
                 f"You do not have permission to access this folder:\n{error}"
             )
-            return    
-        
-        except OSError as error:
-            QMessageBox.critical(
-            self,"Error",f"Unable to access the directory:\n{error}")
-
             return
 
+        except OSError as error:
+            QMessageBox.critical(
+                self,
+                "Error",
+                f"Unable to access the directory:\n{error}"
+            )
+            return
+
+        # Update navigation history
         if add_history:
-            self.history = self.history[: self.history_index + 1]
+            self.history = self.history[:self.history_index + 1]
             self.history.append(path)
             self.history_index += 1
 
         self.clear()
 
-        #Detection forder and file.
-        for folder in folders:
-            item= QListWidgetItem(folder.name)
+        # Load directory contents
+        for entry in entries:
 
-            if folder.is_dir():
+            item = QListWidgetItem(entry.name)
+
+            if entry.is_dir():
                 item.setIcon(QIcon.fromTheme("folder"))
-            elif folder.is_file():
-                item.setIcon(self.get_file_icon(folder))
+
+            elif entry.is_file():
+                item.setIcon(self.get_file_icon(entry))
+
             else:
                 continue
-            item.setData(Qt.ItemDataRole.UserRole, str(folder))
+
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                str(entry)
+            )
+
             self.addItem(item)
 
+        # Update current directory
+        self.current_path = path
 
+        # Notify navigation changes
         self.navigation_changed.emit(
-            self.history_index>0,
+            self.history_index > 0,
             self.history_index < len(self.history) - 1
         )
+
         self.path_changed.emit(str(path))
-        self.current_path = path
 
 
     #Open folder.
@@ -392,3 +423,9 @@ class FileView(QListWidget):
     def go_home(self):
         
         self.load_directory(Path.home())
+
+    def toggle_hidden_files(self):
+
+        self.show_hidden_files = not self.show_hidden_files
+
+        self.load_directory(self.current_path,add_history=False)
