@@ -37,11 +37,13 @@ class MainWindow(QMainWindow):
 
         #Creation orientation horizontal splitter
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.sidebar=Sidebar()
+        self.sidebar.places.itemClicked.connect(self.open_sidebar_location)
 
         #Creation empty area
         self.file_view = FileView()
-
-        self.splitter.addWidget(Sidebar())
+        #Creation sidebar + clicck
+        self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.file_view)
 
         self.splitter.setSizes([220, 980])
@@ -106,5 +108,16 @@ class MainWindow(QMainWindow):
     def focus_address_bar(self):
         self.address_bar.setFocus()
         self.address_bar.selectAll()
-        
+
+    def open_sidebar_location(self, item):
+
+        print("Sidebar clicked:", item.text())
+
+        directory = item.data(Qt.ItemDataRole.UserRole)
+
+        print("Directory:", directory)
+
+        if directory:
+            self.file_view.load_directory(directory)
+            
 

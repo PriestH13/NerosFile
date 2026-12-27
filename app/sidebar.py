@@ -1,6 +1,10 @@
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem)
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QListWidget, QListWidgetItem
+from pathlib import Path
+from PySide6.QtCore import QStandardPaths, Qt
+
 
 class Sidebar(QWidget):
+
     def __init__(self):
         super().__init__()
 
@@ -9,18 +13,31 @@ class Sidebar(QWidget):
 
         self.places = QListWidget()
 
-        self.places.addItem(QListWidgetItem("Home"))
-        self.places.addItem(QListWidgetItem("Desktop"))
-        self.places.addItem(QListWidgetItem("Scaricati"))
-        self.places.addItem(QListWidgetItem("Documenti"))
-        self.places.addItem(QListWidgetItem("Imnagini"))
-        self.places.addItem(QListWidgetItem("Video"))
-        self.places.addItem(QListWidgetItem("Musica"))
+        locations=[
+            ("Home", QStandardPaths.StandardLocation.HomeLocation),
+            ("Desktop", QStandardPaths.StandardLocation.DesktopLocation),
+            ("Scaricati", QStandardPaths.StandardLocation.DownloadLocation),
+            ("Documenti", QStandardPaths.StandardLocation.DocumentsLocation),
+            ("Immagini", QStandardPaths.StandardLocation.PicturesLocation),
+            ("Video", QStandardPaths.StandardLocation.MoviesLocation),
+            ("Musica", QStandardPaths.StandardLocation.MusicLocation),
+            ]
         
+        for name, location in locations:
+
+            directory = QStandardPaths.writableLocation(location)
+
+            if directory:
+                item = QListWidgetItem(name)
+                item.setData(
+                    Qt.ItemDataRole.UserRole,
+                    str(Path(directory))
+                )
+
+                self.places.addItem(item)
 
         self.sidebar_layout.addWidget(self.places)
 
         self.setMinimumWidth(180)
         self.setMaximumWidth(350)
-
             
