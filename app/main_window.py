@@ -5,6 +5,7 @@ from PySide6.QtGui import QShortcut, QKeySequence
 from app.sidebar import Sidebar
 from app.file_view import FileView
 from app.address_bar import AddressBar
+from app.toolbar import ToolBar
 
 
 
@@ -37,11 +38,19 @@ class MainWindow(QMainWindow):
 
         #Creation orientation horizontal splitter
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        #Sidebar
         self.sidebar=Sidebar()
         self.sidebar.places.itemClicked.connect(self.open_sidebar_location)
 
         #Creation empty area
         self.file_view = FileView()
+
+        self.toolbar = ToolBar(self)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
+        self.toolbar.sort_changed.connect(
+        self.file_view.set_sorting)
+        self.toolbar.sort_order_changed.connect(self.file_view.set_sort_order)
+        
         #Creation sidebar + clicck
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.file_view)

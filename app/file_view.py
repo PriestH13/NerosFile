@@ -39,6 +39,8 @@ class FileView(QListWidget):
 
 
         self.file_manager= FileManager()
+        self.sort_by = "name"
+        self.sort_reverse = False
         self.clipboard_manager = ClipboardManager()
 
         #context menu.
@@ -86,9 +88,10 @@ class FileView(QListWidget):
                 )
                 return
 
-            entries = sorted(
+            entries = self.file_manager.sort_items(
                 path.iterdir(),
-                key=lambda p: (not p.is_dir(), p.name.lower())
+                self.sort_by,
+                self.sort_reverse
             )
 
             # Filter hidden files
@@ -429,3 +432,22 @@ class FileView(QListWidget):
         self.show_hidden_files = not self.show_hidden_files
 
         self.load_directory(self.current_path,add_history=False)
+
+    def set_sorting(self, sort_by):
+
+        self.sort_by = sort_by
+
+        self.load_directory(
+            self.current_path,
+            add_history=False
+        )
+
+
+    def set_sort_order(self, reverse):
+
+        self.sort_reverse = reverse
+
+        self.load_directory(
+            self.current_path,
+            add_history=False
+        )
