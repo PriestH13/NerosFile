@@ -10,4 +10,5 @@ class ContextMenu(QMenu):
         self.open_action= self.addAction("Open")
         self.properties_action = self.addAction("Properties")
         self.rename_action= self.addAction("Rename")
-        
+        self.addSeparator()
+        self.delete_action = self.addAction("Delete")

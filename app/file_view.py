@@ -133,6 +133,9 @@ class FileView(QListWidget):
         menu.open_action.triggered.connect(lambda: self.open_folder(item))
         menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
         menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
+        menu.delete_action.triggered.connect(lambda: self.delete_item(item_path))
+
+        #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
 
     #Add propeties menu.
@@ -188,6 +191,25 @@ class FileView(QListWidget):
                 f"Unable to rename the item:\n{error}"
             )
 
+    def delete_item(self, item_path):
+            confirmation = QMessageBox.question(
+                self,
+                "Confirm deletion",
+                f'Do you want to permanently delete "{item_path.name}"?',
+                QMessageBox.StandardButton.Yes | 
+                QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            
+            if confirmation !=QMessageBox.StandardButton.Yes:
+                return
+            try:
+                if item_path.is_dir():
+                    item_path.rmdir()
+                else:
+                    item_path.unlink()
+                self.load_directory(item_path.parent, add_history=False)
+            except OSError as error:
+                QMessageBox.warning(self, "Error", f"'Unable to delete the item:/n{error}'" )
 
     #Add Button Back.
     def go_back(self):
