@@ -7,6 +7,7 @@ from app.context_menu import ContextMenu
 from datetime import datetime
 from core.file_manager import FileManager
 from core.clipboard_manager import ClipboardManager
+from app.properties_dialog import PropertiesDialog
 
 
 class FileView(QListWidget):
@@ -203,35 +204,18 @@ class FileView(QListWidget):
 
     #Add propeties menu.
     def show_properties(self, item_path):
+
         try:
-            file_info = item_path.stat()
-
-            item_type = "Cartella" if item_path.is_dir() else "File"
-
-            size = file_info.st_size
-
-            modified = datetime.fromtimestamp(file_info.st_mtime).strftime("%d/%m/%Y %H:%M:%S")
-
-            information = (
-                f"Nome: {item_path.name}\n"
-                f"Tipo: {item_type}\n"
-                f"Percorso: {item_path}\n"
-                f"Dimensione: {size:,} byte\n"
-                f"Ultima modifica: {modified}"
-            )
-
-            QMessageBox.information(
-                self,
-                "Proprietà",
-                information
-            )
+            dialog = PropertiesDialog(item_path, self)
+            dialog.exec()
 
         except OSError as error:
             QMessageBox.warning(
                 self,
-                "Errore",
-                f"Impossibile leggere le proprietà:\n{error}"
+                "Properties error",
+                f"Unable to read properties:\n{error}"
             )
+
 
     #Add rename.
     def rename_item(self, item_path):
@@ -437,17 +421,11 @@ class FileView(QListWidget):
 
         self.sort_by = sort_by
 
-        self.load_directory(
-            self.current_path,
-            add_history=False
-        )
+        self.load_directory(self.current_path,add_history=False)
 
 
     def set_sort_order(self, reverse):
 
         self.sort_reverse = reverse
 
-        self.load_directory(
-            self.current_path,
-            add_history=False
-        )
+        self.load_directory(self.current_path,add_history=False)
