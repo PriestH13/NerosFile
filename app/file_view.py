@@ -1,3 +1,5 @@
+import shutil
+
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog
 from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase
 from PySide6.QtGui import QIcon, QDesktopServices
@@ -60,7 +62,7 @@ class FileView(QListWidget):
         self.itemDoubleClicked.connect(self.open_folder)
         self.load_directory(Path.home())
         # Clipboard.
-        self.clipboard_path = None
+        self.clipboard_paths = []
         self.clipboard_operation = None
 
     #Read directory.
@@ -139,7 +141,7 @@ class FileView(QListWidget):
         menu.delete_action.triggered.connect(lambda: self.delete_item(item_path))
         menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
         menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
-        menu.paste_action.triggered.connect(self.paste_item)
+        menu.paste_action.setEnabled(bool(self.clipboard_paths))
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -219,12 +221,18 @@ class FileView(QListWidget):
 
     #Add copy and cut
     def copy_item(self, item_path):
-        self.clipboard_path =item_path
-        self.clipboard_operation = "copy"
+        self.clipboard_paths=[ Path(item.data(Qt.ItemDataRole.UserRole)
+        for item in self.selectedItems())
+        ]
+
+        self.clipboard_operation ="copy"
 
     def cut_item(self,item_path):
-        self.clipboard_path =item_path
-        self.clipboard_operation = "cut"
+        self.clipboard_paths=[ Path(item.data(Qt.ItemDataRole.UserRole)
+                for item in self.selectedItems())
+                ]
+        
+        self.clipboard_operation ="cut"
             
     #Add previsor paste
     def paste_item(self):
@@ -232,40 +240,38 @@ class FileView(QListWidget):
         if self.clipboard_path is None:
             return
 
-        destination = self.current_path / self.clipboard_path.name
-
-        if destination.exists():
-            QMessageBox.warning(
-                self,
-                "Errore",
-                "Esiste già un elemento con questo nome."
-            )
-            return
-
         try:
-            if self.clipboard_operation == "copy":
-                if self.clipboard_path.is_dir():
-                    import shutil
-                    shutil.copytree(self.clipboard_path, destination)
-                else:
-                    import shutil
-                    shutil.copy2(self.clipboard_path, destination)
+            for source in self.clipboard_paths:
 
-            elif self.clipboard_operation == "cut":
-                self.clipboard_path.rename(destination)
+                destination= self.current_path / source.name
 
-                self.clipboard_path = None
-                self.clipboard_operation = None
+                if destination.exists():
+                    QMessageBox.warning(
+                        self,
+                        "Error", f"An element named '{source.name}' already exists."
+                    )
+                    continue
+                if self.clipboard_operation == "copy":
+                    if source.is_dir():
+                        shutil.copytree(source, destination)
+                    else:
+                        shutil.copy2(source, destination)
+                elif self.clipboard_operation=="cut":
+                    source.rename(destination)
 
-            self.load_directory(self.current_path, add_history=False)
+                if self.clipboard_operation == "cut":
+                    self.clipboard_paths.clear()
+                    self.clipboard_operation = None
 
+                self.load_directory(self.current_path, add_history=False)
         except OSError as error:
             QMessageBox.warning(
-                self,
-                "Error",
-                f"Unable to complete the operation:\n{error}"
-            )
+            self,
+            "Error",
+            f"Unable to complete the operation:\n{error}"
+        )
 
+    
     #Add Button Back.
     def go_back(self):
         if self.history_index > 0:
