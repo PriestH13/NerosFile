@@ -59,7 +59,9 @@ class FileView(QListWidget):
         self.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.itemDoubleClicked.connect(self.open_folder)
         self.load_directory(Path.home())
-
+        # Clipboard.
+        self.clipboard_path = None
+        self.clipboard_operation = None
 
     #Read directory.
     def load_directory(self, path, add_history=True):
@@ -110,6 +112,7 @@ class FileView(QListWidget):
             self.history_index < len(self.history) - 1
         )
         self.path_changed.emit(str(path))
+        self.current_path = path
 
 
     #Open folder.
@@ -134,6 +137,9 @@ class FileView(QListWidget):
         menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
         menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
         menu.delete_action.triggered.connect(lambda: self.delete_item(item_path))
+        menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
+        menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
+        menu.paste_action.triggered.connect(self.paste_item)
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -190,7 +196,7 @@ class FileView(QListWidget):
                 "Error",
                 f"Unable to rename the item:\n{error}"
             )
-
+    #Add delete
     def delete_item(self, item_path):
             confirmation = QMessageBox.question(
                 self,
@@ -210,6 +216,55 @@ class FileView(QListWidget):
                 self.load_directory(item_path.parent, add_history=False)
             except OSError as error:
                 QMessageBox.warning(self, "Error", f"'Unable to delete the item:/n{error}'" )
+
+    #Add copy and cut
+    def copy_item(self, item_path):
+        self.clipboard_path =item_path
+        self.clipboard_operation = "copy"
+
+    def cut_item(self,item_path):
+        self.clipboard_path =item_path
+        self.clipboard_operation = "cut"
+            
+    #Add previsor paste
+    def paste_item(self):
+
+        if self.clipboard_path is None:
+            return
+
+        destination = self.current_path / self.clipboard_path.name
+
+        if destination.exists():
+            QMessageBox.warning(
+                self,
+                "Errore",
+                "Esiste già un elemento con questo nome."
+            )
+            return
+
+        try:
+            if self.clipboard_operation == "copy":
+                if self.clipboard_path.is_dir():
+                    import shutil
+                    shutil.copytree(self.clipboard_path, destination)
+                else:
+                    import shutil
+                    shutil.copy2(self.clipboard_path, destination)
+
+            elif self.clipboard_operation == "cut":
+                self.clipboard_path.rename(destination)
+
+                self.clipboard_path = None
+                self.clipboard_operation = None
+
+            self.load_directory(self.current_path, add_history=False)
+
+        except OSError as error:
+            QMessageBox.warning(
+                self,
+                "Error",
+                f"Unable to complete the operation:\n{error}"
+            )
 
     #Add Button Back.
     def go_back(self):

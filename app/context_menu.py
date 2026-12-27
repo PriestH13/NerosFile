@@ -12,3 +12,7 @@ class ContextMenu(QMenu):
         self.rename_action= self.addAction("Rename")
         self.addSeparator()
         self.delete_action = self.addAction("Delete")
+        self.copy_action = self.addAction("Copy")
+        self.cut_action = self.addAction("Cut")
+        self.paste_action = self.addAction("Paste")
+
