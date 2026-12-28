@@ -22,6 +22,9 @@ class ContextMenu(QMenu):
 
         self.paste_action = self.addAction("Paste")
 
+        self.addSeparator()
+        self.new_folder_action = self.addAction("New Folder")
+
         # Disable item-specific actions when clicking empty space.
         if self.file_path is None:
             self.open_action.setEnabled(False)

@@ -201,7 +201,7 @@ class FileView(QListWidget):
             menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
 
         menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
-        menu.paste_action.triggered.connect(self.paste_item)
+        menu.new_folder_action.triggered.connect(self.create_folder)
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -449,3 +449,34 @@ class FileView(QListWidget):
         self.sort_reverse = reverse
 
         self.load_directory(self.current_path,add_history=False)
+
+    def create_folder(self):
+
+        folder_name, confirmed = QInputDialog.getText(
+            self,
+            "New Folder",
+            "Enter folder name:"
+        )
+
+        if not confirmed or not folder_name.strip():
+            return
+
+        folder_name = folder_name.strip()
+
+        try:
+            self.file_manager.create_folder(
+                self.current_path,
+                folder_name
+            )
+
+            self.load_directory(
+                self.current_path,
+                add_history=False
+            )
+
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(
+                self,
+                "Folder creation error",
+                f"Unable to create folder:\n{error}"
+            )

@@ -117,3 +117,17 @@ class FileManager:
 
         except OSError:
             return 0 if sort_by in ("size", "date") else ""
+
+    def create_folder(self, parent_directory, folder_name):
+        parent_directory = Path(parent_directory)
+
+        if not parent_directory.is_dir():
+            raise NotADirectoryError(parent_directory)
+
+        folder_path = parent_directory / folder_name
+
+        if folder_path.exists():
+            raise FileExistsError(folder_path)
+        folder_path.mkdir()
+
+        return folder_path

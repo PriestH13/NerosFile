@@ -105,10 +105,9 @@ class MainWindow(QMainWindow):
         ("Ctrl+A", self.file_view.selectAll),
         ("F2", self.file_view.rename_selected_item),
         ("Delete", self.file_view.delete_selected_items),
-        ("F5", lambda: self.file_view.load_directory(
-            self.file_view.current_path,
-            add_history=False
-        )),
+        ("F5", lambda: self.file_view.load_directory(self.file_view.current_path,add_history=False)
+        ("Ctrl+Shift+N", self.file_view.create_folder)
+         ),
     ]
         for key,callback in shortcuts:
             shortcuts= QShortcut(QKeySequence(key), self.file_view)
