@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget
+from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget,QLabel
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QShortcut, QKeySequence
 
@@ -20,6 +20,14 @@ class MainWindow(QMainWindow):
         self.resize(1200, 750)
 
         self.central_widget = QWidget()
+        self.status_bar = self.statusBar()
+        #add cont bar
+        self.items_label = QLabel()
+        self.selection_label = QLabel()
+
+        self.status_bar.addWidget(self.items_label)
+
+        self.status_bar.addPermanentWidget(self.selection_label)
         self.main_layout = QVBoxLayout(self.central_widget)
 
         #Creation navigation bar
@@ -77,6 +85,11 @@ class MainWindow(QMainWindow):
         self.address_bar.path_submitted.connect(self.file_view.load_directory)
         self.setup_shortcuts()
 
+        self.file_view.itemSelectionChanged.connect(self.update_status_bar)
+        self.file_view.path_changed.connect(lambda path: self.update_status_bar())
+
+        self.update_status_bar()
+
     def update_navigation_buttons(self, can_go_back, can_go_forward):
         self.back_button.setEnabled(can_go_back)
         self.forward_button.setEnabled(can_go_forward)
@@ -125,5 +138,14 @@ class MainWindow(QMainWindow):
 
         if directory:
             self.file_view.load_directory(directory)
+    #COunt Status bar
+    def update_status_bar(self):
+
+        total_items = self.file_view.count()
+        selected_items = len(self.file_view.selectedItems())
+
+        self.items_label.setText(f"Items: {total_items}")
+
+        self.selection_label.setText(f"Selected: {selected_items}")
             
 
