@@ -7,44 +7,39 @@ from PySide6.QtWidgets import QApplication
 
 
 class ClipboardManager:
+    def _create_mime_data(self, paths, operation):
 
-    def copy_paths(self, paths):
-        mime_data = QMimeData()
-
+        mime_data =QMimeData()
         urls = [
-            QUrl.fromLocalFile(str(Path(path).resolve()))
+            QUrl.fromLocalFile(str(Path(path).absolute()))
             for path in paths
         ]
 
         mime_data.setUrls(urls)
 
+        if operation =="cut":
+
+            if sys.platform == "win32":
+                mime_data.setData('application/x-qt-windows-mime;value="Preferred DropEffect"',QByteArray(b"\x02\x00\x00\x00"))
+
+            elif  sys.platform.startswith("linux"):
+                mime_data.setData("application/x-kde-cutselection",QByteArray(b"1"))
+
+        return mime_data
+
+    def copy_paths(self , paths):
+
+        mime_data = self._create_mime_data(paths, "copy")
         QApplication.clipboard().setMimeData(mime_data)
 
     def cut_paths(self, paths):
-        mime_data = QMimeData()
 
-        urls = [
-            QUrl.fromLocalFile(str(Path(path).resolve()))
-            for path in paths
-        ]
-
-        mime_data.setUrls(urls)
-
-        if sys.platform == "win32":
-            mime_data.setData(
-                'application/x-qt-windows-mime;value="Preferred DropEffect"',
-                QByteArray(b"\x02\x00\x00\x00")
-            )
-
-        elif sys.platform.startswith("linux"):
-            mime_data.setData(
-                "application/x-kde-cutselection",
-                QByteArray(b"1")
-            )
+        mime_data = self._create_mime_data(paths, "cut")
 
         QApplication.clipboard().setMimeData(mime_data)
 
     def get_paths(self):
+
         mime_data = QApplication.clipboard().mimeData()
 
         if not mime_data.hasUrls():
@@ -57,9 +52,11 @@ class ClipboardManager:
         ]
 
     def get_operation(self):
+
         mime_data = QApplication.clipboard().mimeData()
 
         if sys.platform == "win32":
+
             format_name = (
                 'application/x-qt-windows-mime;value="Preferred DropEffect"'
             )
@@ -74,10 +71,12 @@ class ClipboardManager:
                         return "cut"
 
         elif sys.platform.startswith("linux"):
+
             if mime_data.hasFormat("application/x-kde-cutselection"):
                 return "cut"
 
         return "copy"
 
     def clear(self):
+
         QApplication.clipboard().clear()
