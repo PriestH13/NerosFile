@@ -9,7 +9,7 @@ from core.file_manager import FileManager
 from core.clipboard_manager import ClipboardManager
 from app.properties_dialog import PropertiesDialog
 from app.selection_manager import SelectionManager
-
+from core.navigation_manager import NavigationManager
 
 class FileView(QListWidget):
 
@@ -52,8 +52,7 @@ class FileView(QListWidget):
         self.mime_database = QMimeDatabase()
 
         #History.
-        self.history=[]
-        self.history_index=-1
+        self.navigation_manager = NavigationManager()
 
         # Icon view.
         self.setViewMode(QListWidget.ViewMode.IconMode)
@@ -124,9 +123,8 @@ class FileView(QListWidget):
 
         # Update navigation history
         if add_history:
-            self.history = self.history[:self.history_index + 1]
-            self.history.append(path)
-            self.history_index += 1
+            self.navigation_manager.add_path(path)
+
 
         self.clear()
 
@@ -155,10 +153,8 @@ class FileView(QListWidget):
         self.current_path = path
 
         # Notify navigation changes
-        self.navigation_changed.emit(
-            self.history_index > 0,
-            self.history_index < len(self.history) - 1
-        )
+        self.navigation_changed.emit(self.navigation_manager.can_go_back(),
+        self.navigation_manager.can_go_forward())
 
         self.path_changed.emit(str(path))
 
@@ -403,35 +399,34 @@ class FileView(QListWidget):
     #Add Back. ←
     def go_back(self):
 
-        if self.history_index <= 0:
+        previous_path = self.navigation_manager.get_previous_path()
+
+        if previous_path is None:
             return
 
-        previous_index = self.history_index - 1
-        previous_path = self.history[previous_index]
-
         if self.load_directory(previous_path, add_history=False):
-            self.history_index = previous_index
+            self.navigation_manager.go_back()
 
             self.navigation_changed.emit(
-                self.history_index > 0,
-                self.history_index < len(self.history) - 1
+                self.navigation_manager.can_go_back(),
+                self.navigation_manager.can_go_forward()
             )
+
 
     #Add  Forward. →
     def go_forward(self):
 
-        if self.history_index >= len(self.history) - 1:
+        next_path = self.navigation_manager.get_next_path()
+
+        if next_path is None:
             return
 
-        next_index = self.history_index + 1
-        next_path = self.history[next_index]
-
         if self.load_directory(next_path, add_history=False):
-            self.history_index = next_index
+            self.navigation_manager.go_forward()
 
             self.navigation_changed.emit(
-                self.history_index > 0,
-                self.history_index < len(self.history) - 1
+                self.navigation_manager.can_go_back(),
+                self.navigation_manager.can_go_forward()
             )
     #Add go up ↑      
     def go_up(self):
@@ -525,4 +520,10 @@ class FileView(QListWidget):
     def invert_selection(self):
         self.selection_manager.invert_selection(self)
 
-    
+    @property
+    def history(self):
+        return self.navigation_manager.history
+
+    @property
+    def history_index(self):
+        return self.navigation_manager.history_index
