@@ -106,8 +106,7 @@ class MainWindow(QMainWindow):
         ("F2", self.file_view.rename_selected_item),
         ("Delete", self.file_view.delete_selected_items),
         ("F5", lambda: self.file_view.load_directory(self.file_view.current_path,add_history=False)
-        ("Ctrl+Shift+N", self.file_view.create_folder)
-         ),
+         )
     ]
         for key,callback in shortcuts:
             shortcuts= QShortcut(QKeySequence(key), self.file_view)
@@ -119,7 +118,8 @@ class MainWindow(QMainWindow):
         ("Alt+Right", self.file_view.go_forward),
         ("Alt+Home", self.file_view.go_home),
         ("Ctrl+L", self.focus_address_bar),
-        ("Ctrl+H", self.file_view.toggle_hidden_files)
+        ("Ctrl+H", self.file_view.toggle_hidden_files),
+        ("Ctrl+Shift+N", self.file_view.create_folder)
         ]
 
         for key, callback in navigation_shortcuts:
