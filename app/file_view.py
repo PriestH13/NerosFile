@@ -8,6 +8,7 @@ from datetime import datetime
 from core.file_manager import FileManager
 from core.clipboard_manager import ClipboardManager
 from app.properties_dialog import PropertiesDialog
+from app.selection_manager import SelectionManager
 
 
 class FileView(QListWidget):
@@ -70,6 +71,7 @@ class FileView(QListWidget):
         self.itemDoubleClicked.connect(self.open_folder)
 
         self.show_hidden_files = False
+        self.selection_manager = SelectionManager()
 
         self.load_directory(Path.home())
    
@@ -90,11 +92,13 @@ class FileView(QListWidget):
                 )
                 return False
 
+            entries = self.file_manager.get_directory_contents(path)
+
             entries = self.file_manager.sort_items(
-                path.iterdir(),
+                entries,
                 self.sort_by,
                 self.sort_reverse
-            )
+)
 
             # Filter hidden files
             entries = [
@@ -201,6 +205,7 @@ class FileView(QListWidget):
             menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
 
         menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
+        menu.paste_action.triggered.connect(self.paste_item)
         menu.select_all_action.triggered.connect(self.selectAll)
         menu.new_folder_action.triggered.connect(self.create_folder)
         menu.new_file_action.triggered.connect(self.create_file)
@@ -518,10 +523,6 @@ class FileView(QListWidget):
             )
 
     def invert_selection(self):
-
-        for index in range(self.count()):
-
-            item = self.item(index)
-            item.setSelected(not item.isSelected())
+        self.selection_manager.invert_selection(self)
 
     
