@@ -11,19 +11,28 @@ class ContextMenu(QMenu):
         self.file_path = Path(file_path) if file_path is not None else None
 
         self.open_action = self.addAction("Open")
-        self.properties_action = self.addAction("Properties")
-        self.rename_action = self.addAction("Rename")
+
+        self.addSeparator()
+
+        self.new_folder_action = self.addAction("New Folder")
+        self.new_file_action = self.addAction("New File")
+
+        self.addSeparator()
+
+        self.cut_action = self.addAction("Cut")
+        self.copy_action = self.addAction("Copy")
+        self.paste_action = self.addAction("Paste")
 
         self.addSeparator()
 
         self.delete_action = self.addAction("Delete")
-        self.copy_action = self.addAction("Copy")
-        self.cut_action = self.addAction("Cut")
-
-        self.paste_action = self.addAction("Paste")
+        self.rename_action = self.addAction("Rename")
 
         self.addSeparator()
-        self.new_folder_action = self.addAction("New Folder")
+
+        self.select_all_action = self.addAction("Select All")
+        self.invert_selection_action = self.addAction("Invert Selection")
+        self.properties_action = self.addAction("Properties")
 
         # Disable item-specific actions when clicking empty space.
         if self.file_path is None:

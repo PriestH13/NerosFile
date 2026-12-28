@@ -36,10 +36,13 @@ class MainWindow(QMainWindow):
         self.back_button = QPushButton("← Back")
         self.forward_button = QPushButton("Forward →")
         self.home_button = QPushButton("Home")
+        self.up_button = QPushButton("↑ Up")
 
         self.navigation_layout.addWidget(self.back_button)
         self.navigation_layout.addWidget(self.forward_button)
         self.navigation_layout.addWidget(self.home_button)
+        self.navigation_layout.addWidget(self.up_button)
+
         self.navigation_layout.addWidget(self.address_bar)
 
         self.navigation_layout.addStretch()
@@ -69,6 +72,8 @@ class MainWindow(QMainWindow):
         self.back_button.clicked.connect(self.file_view.go_back)
         self.forward_button.clicked.connect(self.file_view.go_forward)
         self.home_button.clicked.connect(self.file_view.go_home)
+        self.up_button.clicked.connect(self.file_view.go_up)
+        
 
         #add widget
         self.main_layout.addLayout(self.navigation_layout)
@@ -119,7 +124,9 @@ class MainWindow(QMainWindow):
         ("Alt+Home", self.file_view.go_home),
         ("Ctrl+L", self.focus_address_bar),
         ("Ctrl+H", self.file_view.toggle_hidden_files),
-        ("Ctrl+Shift+N", self.file_view.create_folder)
+        ("Ctrl+Shift+N", self.file_view.create_folder),
+        ("Ctrl+Shift+T", self.file_view.create_file),
+        ("Alt+Up", self.file_view.go_up)
         ]
 
         for key, callback in navigation_shortcuts:

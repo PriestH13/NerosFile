@@ -201,7 +201,10 @@ class FileView(QListWidget):
             menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
 
         menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
+        menu.select_all_action.triggered.connect(self.selectAll)
         menu.new_folder_action.triggered.connect(self.create_folder)
+        menu.new_file_action.triggered.connect(self.create_file)
+        menu.invert_selection_action.triggered.connect(self.invert_selection)
 
         #It must always be in the last position.
         menu.exec(self.viewport().mapToGlobal(position))
@@ -392,7 +395,7 @@ class FileView(QListWidget):
                 "\n".join(errors)
             )
     
-    #Add Back.
+    #Add Back. ←
     def go_back(self):
 
         if self.history_index <= 0:
@@ -409,7 +412,7 @@ class FileView(QListWidget):
                 self.history_index < len(self.history) - 1
             )
 
-    #Add  Forward.
+    #Add  Forward. →
     def go_forward(self):
 
         if self.history_index >= len(self.history) - 1:
@@ -425,6 +428,15 @@ class FileView(QListWidget):
                 self.history_index > 0,
                 self.history_index < len(self.history) - 1
             )
+    #Add go up ↑      
+    def go_up(self):
+
+        parent_directory = self.current_path.parent
+
+        if parent_directory == self.current_path:
+            return
+
+        self.load_directory(parent_directory)
 
     #Add Button Home.
     def go_home(self):
@@ -480,3 +492,36 @@ class FileView(QListWidget):
                 "Folder creation error",
                 f"Unable to create folder:\n{error}"
             )
+    def create_file(self):
+
+        file_name, confirmed = QInputDialog.getText(
+            self,
+            "New File",
+            "Enter file name:"
+        )
+
+        if not confirmed or not file_name.strip():
+            return
+
+        file_name = file_name.strip()
+
+        try:
+            self.file_manager.create_file(self.current_path,file_name)
+
+            self.load_directory(self.current_path,add_history=False)
+
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(
+                self,
+                "File creation error",
+                f"Unable to create file:\n{error}"
+            )
+
+    def invert_selection(self):
+
+        for index in range(self.count()):
+
+            item = self.item(index)
+            item.setSelected(not item.isSelected())
+
+    

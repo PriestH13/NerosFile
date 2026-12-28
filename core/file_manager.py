@@ -131,3 +131,19 @@ class FileManager:
         folder_path.mkdir()
 
         return folder_path
+
+    def create_file(self, parent_directory, file_name):
+
+        parent_directory= Path(parent_directory)
+
+        if not parent_directory.is_dir():
+            raise NotADirectoryError(parent_directory)
+
+        file_path = parent_directory / file_name
+
+        if file_path.exists() or file_path.is_symlink():
+            raise FileExistsError(file_path)
+
+        file_path.touch()
+
+        return file_path
