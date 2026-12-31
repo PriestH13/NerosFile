@@ -228,22 +228,32 @@ class FileView(QListWidget):
 
     #Add rename.
     def rename_item(self, item_path):
-        new_name, confirmed = QInputDialog.getText(self, "Rename", "Insert new name", text=item_path.name)
+
+        new_name, confirmed = QInputDialog.getText(
+            self,
+            "Rename",
+            "Insert new name",
+            text=item_path.name
+        )
 
         if not confirmed or not new_name.strip():
             return
-        new_name = new_name.strip()
-        new_path = item_path.with_name(new_name)
-        if new_path.exists():
-            QMessageBox.warning(self, "Error", "A file or folder with this name already exists.")
-            return
+
         try:
-            item_path.rename(new_path)
-            self.load_directory(item_path.parent, add_history=False)
-        except OSError as error:
+            self.file_manager.rename_item(
+                item_path,
+                new_name.strip()
+            )
+
+            self.load_directory(
+                item_path.parent,
+                add_history=False
+            )
+
+        except (OSError, ValueError) as error:
             QMessageBox.warning(
                 self,
-                "Error",
+                "Rename error",
                 f"Unable to rename the item:\n{error}"
             )
 
@@ -281,14 +291,7 @@ class FileView(QListWidget):
         if confirmation != QMessageBox.StandardButton.Yes:
             return
 
-        errors = []
-
-        for item_path in selected_paths:
-            try:
-                self.file_manager.delete_item(item_path)
-
-            except OSError as error:
-                errors.append(f"{item_path.name}: {error}")
+        errors = self.file_manager.delete_items(selected_paths)
 
         self.load_directory(self.current_path, add_history=False)
 

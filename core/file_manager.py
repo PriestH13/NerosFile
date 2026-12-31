@@ -16,8 +16,21 @@ class FileManager:
     def move_item(self, source, destination):
         self.operations.move_item(source, destination)
 
-    def delete_item(self, item_path):
-        self.operations.delete_item(item_path)
+    def rename_item(self, item_path, new_name):
+        return self.operations.rename_item(item_path, new_name)
+
+    def delete_items(self, item_paths):
+
+        errors = []
+
+        for item_path in item_paths:
+            try:
+                self.operations.delete_item(item_path)
+
+            except OSError as error:
+                errors.append(f"{item_path.name}: {error}")
+
+        return errors
 
     def create_folder(self, parent_directory, folder_name):
         return self.operations.create_folder(
