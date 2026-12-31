@@ -5,11 +5,12 @@ from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence
 from pathlib import Path
 from app.context_menu import ContextMenu
 from datetime import datetime
+
 from core.file_manager import FileManager
-from core.clipboard_manager import ClipboardManager
 from app.properties_dialog import PropertiesDialog
 from app.selection_manager import SelectionManager
 from core.navigation_manager import NavigationManager
+from core.file_transfer_manager import FileTransferManager
 
 class FileView(QListWidget):
 
@@ -43,8 +44,8 @@ class FileView(QListWidget):
         self.file_manager= FileManager()
         self.sort_by = "name"
         self.sort_reverse = False
-        self.clipboard_manager = ClipboardManager()
-
+        self.transfer_manager = FileTransferManager()
+        self.clipboard_manager = self.transfer_manager.clipboard_manager
         #context menu.
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
@@ -313,7 +314,7 @@ class FileView(QListWidget):
         if not selected_paths:
             return
 
-        self.clipboard_manager.copy_paths(selected_paths)
+        self.transfer_manager.copy(selected_paths)
 
 
     def cut_item(self, item_path=None):
@@ -329,63 +330,14 @@ class FileView(QListWidget):
         if not selected_paths:
             return
 
-        self.clipboard_manager.cut_paths(selected_paths)
+        self.transfer_manager.cut(selected_paths)
 
 
 
 
     def paste_item(self):
 
-        clipboard_paths = self.clipboard_manager.get_paths()
-
-        if not clipboard_paths:
-            return
-
-        operation = self.clipboard_manager.get_operation()
-
-        errors = []
-        remaining_paths = []
-
-        for source in clipboard_paths:
-
-            source = Path(source)
-            destination = self.current_path / source.name
-
-            try:
-                # Prevent copying or moving. 
-                if source.resolve() == destination.resolve():
-                    continue
-
-                # Prevent copying or moving a directory.
-                if source.is_dir() and not source.is_symlink():
-
-                    if destination.resolve().is_relative_to(source.resolve()):
-                        errors.append(
-                            f"{source.name}: Cannot place a folder inside itself."
-                        )
-                        if operation == "cut":
-                            remaining_paths.append(source)
-                        continue
-
-                if operation == "cut":
-                    self.file_manager.move_item(source, destination)
-
-                else:
-                    self.file_manager.copy_item(source, destination)
-
-            except OSError as error:
-
-                errors.append(f"{source.name}: {error}")
-
-                if operation == "cut":
-                    remaining_paths.append(source)
-
-        if operation == "cut":
-
-            if remaining_paths:
-                self.clipboard_manager.cut_paths(remaining_paths)
-            else:
-                self.clipboard_manager.clear()
+        errors = self.transfer_manager.paste(self.current_path)
 
         self.load_directory(self.current_path, add_history=False)
 
