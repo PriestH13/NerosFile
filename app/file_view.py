@@ -198,8 +198,8 @@ class FileView(QListWidget):
             menu.properties_action.triggered.connect(lambda: self.show_properties(item_path))
             menu.rename_action.triggered.connect(lambda: self.rename_item(item_path))
             menu.delete_action.triggered.connect(self.delete_selected_items)
-            menu.copy_action.triggered.connect(lambda: self.copy_item(item_path))
-            menu.cut_action.triggered.connect(lambda: self.cut_item(item_path))
+            menu.copy_action.triggered.connect(lambda checked=False: self.copy_item())
+            menu.cut_action.triggered.connect(lambda checked=False: self.cut_item())
 
         menu.paste_action.setEnabled(bool(self.clipboard_manager.get_paths()))
         menu.paste_action.triggered.connect(self.paste_item)
