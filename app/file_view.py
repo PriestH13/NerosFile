@@ -1,7 +1,7 @@
 
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog, QApplication
 from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo, QMimeData
-from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence
+from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence , QPixmap
 from pathlib import Path
 from app.context_menu import ContextMenu
 from datetime import datetime
@@ -51,6 +51,24 @@ class FileView(QListWidget):
             icon = QIcon.fromTheme("application-octet-stream")
 
         return icon
+
+    def get_thumbnail(self, file_path):
+        pixmap = QPixmap()
+        pixmap.load(str(file_path))
+
+        if not pixmap.isNull():
+            pixmap = pixmap.scaled(
+                QSize(64, 64),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            )
+        return QIcon(
+            pixmap.scaled(
+                QSize(64, 64),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            )
+        )
 
     def __init__(self):
         super().__init__()
@@ -160,7 +178,7 @@ class FileView(QListWidget):
                 item.setIcon(QIcon.fromTheme("folder"))
 
             elif entry.is_file():
-                item.setIcon(self.get_file_icon(entry))
+                item.setIcon(self.get_thumbnail(entry))
 
             else:
                 continue
