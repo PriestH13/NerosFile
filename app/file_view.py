@@ -435,7 +435,7 @@ class FileView(QListWidget):
         confirmation = QMessageBox.question(
             self,
             "Confirm deletion",
-            f"Do you want to permanently delete {len(selected_paths)} elements, including all folder contents?",
+            f"Do you want to move {len(selected_paths)} elements, including all folder contents?",
             QMessageBox.StandardButton.Yes |
             QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No

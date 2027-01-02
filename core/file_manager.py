@@ -25,7 +25,7 @@ class FileManager:
 
         for item_path in item_paths:
             try:
-                self.operations.delete_item(item_path)
+                self.operations.move_to_trash(item_path)
 
             except OSError as error:
                 errors.append(f"{item_path}: {error}")

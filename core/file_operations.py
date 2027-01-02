@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 import uuid
 import ctypes
+from send2trash import send2trash
 
 
 class FileOperations:
@@ -233,6 +234,15 @@ class FileOperations:
 
         else:
             item_path.unlink()
+
+    def move_to_trash(self, item_path):
+
+        item_path = Path(item_path)
+
+        if not item_path.exists() and not item_path.is_symlink():
+            raise FileNotFoundError(item_path)
+
+        send2trash(str(item_path))
 
     def create_folder(self, parent_directory, folder_name):
 
