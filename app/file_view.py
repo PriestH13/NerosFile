@@ -1,7 +1,7 @@
 
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog, QApplication
 from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo, QMimeData
-from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence , QPixmap
+from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence , QPixmap , QImageReader, QPixmapCache
 from pathlib import Path
 from app.context_menu import ContextMenu
 from datetime import datetime
@@ -53,26 +53,37 @@ class FileView(QListWidget):
         return icon
 
     def get_thumbnail(self, file_path):
-        pixmap = QPixmap()
-        pixmap.load(str(file_path))
 
-        if not pixmap.isNull():
-            pixmap = pixmap.scaled(
-                QSize(64, 64),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            )
-        return QIcon(
-            pixmap.scaled(
-                QSize(64, 64),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            )
-        )
+        file_path = Path(file_path)
+
+        try:
+            cache_key = f"{file_path.resolve()}_{file_path.stat().st_mtime_ns}"
+        except OSError:
+            return self.get_file_icon(file_path)
+        
+        cached_pixmap = QPixmapCache.find(cache_key)
+
+        if cached_pixmap is not None:
+            return QIcon(cached_pixmap)
+
+        reader = QImageReader(str(file_path))
+        reader.setScaledSize(QSize(64, 64))
+
+        image = reader.read()
+
+        if image.isNull():
+            return self.get_file_icon(file_path)
+
+        pixmap = QPixmap.fromImage(image)
+
+        QPixmapCache.insert(cache_key, pixmap)
+
+        return QIcon(pixmap)
 
     def __init__(self):
         super().__init__()
 
+        QPixmapCache.setCacheLimit(100 * 1024)  #100 MB
 
         self.file_manager= FileManager()
         self.sort_by = "name"
