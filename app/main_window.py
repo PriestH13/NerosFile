@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget,QLabel
+from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget,QLabel,QTabWidget
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QShortcut, QKeySequence
 
@@ -6,6 +6,8 @@ from app.sidebar import Sidebar
 from app.file_view import FileView
 from app.address_bar import AddressBar
 from app.toolbar import ToolBar
+
+from pathlib import Path
 
 
 
@@ -56,24 +58,33 @@ class MainWindow(QMainWindow):
         #Creation empty area
         self.file_view = FileView()
 
+        self.tabs = QTabWidget()
+        self.tabs.setTabsClosable(True)
+        self.tabs.setMovable(True)
+
+        self.tabs.tabCloseRequested.connect(self.close_tab)
+
+        self.tabs.addTab(self.file_view, "Home")
+
         self.toolbar = ToolBar(self)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
-        self.toolbar.sort_changed.connect(
-        self.file_view.set_sorting)
-        self.toolbar.sort_order_changed.connect(self.file_view.set_sort_order)
+        
+        self.tabs.currentChanged.connect(self.on_current_tab_changed)
+
+        self.toolbar.sort_changed.connect(lambda sort_by: self.file_view.set_sorting(sort_by))
+        self.toolbar.sort_order_changed.connect(lambda reverse: self.file_view.set_sort_order(reverse))
         
         #Creation sidebar + clicck
         self.splitter.addWidget(self.sidebar)
-        self.splitter.addWidget(self.file_view)
+        self.splitter.addWidget(self.tabs)
 
         self.splitter.setSizes([220, 980])
 
         #back button home and forward button
-        self.back_button.clicked.connect(self.file_view.go_back)
-        self.forward_button.clicked.connect(self.file_view.go_forward)
-        self.home_button.clicked.connect(self.file_view.go_home)
-        self.up_button.clicked.connect(self.file_view.go_up)
-        
+        self.back_button.clicked.connect(lambda: self.file_view.go_back())        
+        self.forward_button.clicked.connect(lambda: self.file_view.go_forward())     
+        self.home_button.clicked.connect(lambda: self.file_view.go_home())       
+        self.up_button.clicked.connect(lambda: self.file_view.go_up())        
 
         #add widget
         self.main_layout.addLayout(self.navigation_layout)
@@ -82,12 +93,12 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.central_widget)
 
         #Connect navigation signals
-        self.file_view.navigation_changed.connect(self.update_navigation_buttons)
+        self.file_view.navigation_changed.connect(lambda back, forward:self.update_navigation_for_view(self.file_view, back, forward))
         self.update_navigation_buttons(
         self.file_view.history_index > 0,
         self.file_view.history_index < len(self.file_view.history) - 1)
         self.file_view.path_changed.connect(self.address_bar.update_path)
-        self.address_bar.path_submitted.connect(self.file_view.load_directory)
+        self.address_bar.path_submitted.connect(lambda path: self.file_view.load_directory(path))        
         self.setup_shortcuts()
 
         self.file_view.itemSelectionChanged.connect(self.update_status_bar)
@@ -95,43 +106,162 @@ class MainWindow(QMainWindow):
 
         self.update_status_bar()
 
+    
+    def new_tab(self, path=None):
+
+        file_view = FileView()
+
+        if path is not None:
+            file_view.load_directory(path)
+
+        index = self.tabs.addTab(
+            file_view,
+            file_view.current_path.name or str(file_view.current_path)
+        )
+
+        file_view.navigation_changed.connect(
+            lambda back, forward, view=file_view:
+            self.update_navigation_for_view(view, back, forward)
+        )
+
+        file_view.path_changed.connect(
+            lambda path, view=file_view:
+            self.update_tab_path(view, path)
+        )
+
+        file_view.itemSelectionChanged.connect(
+            lambda view=file_view:
+            self.update_selection_for_view(view)
+        )
+
+        self.tabs.setCurrentIndex(index)
+
+
+    def close_tab(self, index):
+
+        if self.tabs.count() <= 1:
+            return
+
+        widget = self.tabs.widget(index)
+        self.tabs.removeTab(index)
+        widget.deleteLater()
+
+
+    def on_current_tab_changed(self, index):
+
+        if index < 0:
+            return
+
+        self.file_view = self.tabs.widget(index)
+
+        self.address_bar.update_path(
+            str(self.file_view.current_path)
+        )
+
+        self.update_navigation_buttons(
+            self.file_view.navigation_manager.can_go_back(),
+            self.file_view.navigation_manager.can_go_forward()
+        )
+
+        self.update_status_bar()
+
+        self.toolbar.sort_combo.blockSignals(True)
+
+        sort_index = self.toolbar.sort_combo.findData(self.file_view.sort_by)
+
+        if sort_index >= 0:
+            self.toolbar.sort_combo.setCurrentIndex(sort_index)
+
+        self.toolbar.sort_combo.blockSignals(False)
+
+        self.toolbar.sort_button.blockSignals(True)
+
+        self.toolbar.sort_button.setChecked(self.file_view.sort_reverse)
+
+        self.toolbar.sort_button.setText(
+            "Descending ↓" if self.file_view.sort_reverse
+            else "Ascending ↑"
+        )
+
+        self.toolbar.sort_button.blockSignals(False)
+
+
+    def update_tab_path(self, view, path):
+
+        index = self.tabs.indexOf(view)
+
+        if index >= 0:
+            directory = Path(path)
+            self.tabs.setTabText(
+                index,
+                directory.name or str(directory)
+            )
+
+        if view is self.file_view:
+            self.address_bar.update_path(path)
+
+
+    def update_navigation_for_view(self, view, back, forward):
+
+        if view is self.file_view:
+            self.update_navigation_buttons(back, forward)
+
+
+    def update_selection_for_view(self, view):
+
+        if view is self.file_view:
+            self.update_status_bar()
+
     def update_navigation_buttons(self, can_go_back, can_go_forward):
         self.back_button.setEnabled(can_go_back)
         self.forward_button.setEnabled(can_go_forward)
 
     def setup_shortcuts(self):
 
-        self.file_shortcuts=[]
+        self.file_shortcuts = []
 
-        shortcuts= [
-        ("Ctrl+C", self.file_view.copy_item),
-        ("Ctrl+X", self.file_view.cut_item),
-        ("Ctrl+V", self.file_view.paste_item),
-        ("Ctrl+A", self.file_view.selectAll),
-        ("F2", self.file_view.rename_selected_item),
-        ("Delete", self.file_view.delete_selected_items),
-        ("F5", lambda: self.file_view.load_directory(self.file_view.current_path,add_history=False)
-         )
-    ]
-        for key,callback in shortcuts:
-            shortcuts= QShortcut(QKeySequence(key), self.file_view)
-            shortcuts.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            shortcuts.activated.connect(callback)
-            self.file_shortcuts.append(shortcuts)
-        navigation_shortcuts = [
-        ("Alt+Left", self.file_view.go_back),
-        ("Alt+Right", self.file_view.go_forward),
-        ("Alt+Home", self.file_view.go_home),
-        ("Ctrl+L", self.focus_address_bar),
-        ("Ctrl+H", self.file_view.toggle_hidden_files),
-        ("Ctrl+Shift+N", self.file_view.create_folder),
-        ("Ctrl+Shift+T", self.file_view.create_file),
-        ("Alt+Up", self.file_view.go_up)
+        shortcuts = [
+            ("Ctrl+C", lambda: self.file_view.copy_item()),
+            ("Ctrl+X", lambda: self.file_view.cut_item()),
+            ("Ctrl+V", lambda: self.file_view.paste_item()),
+            ("Ctrl+A", lambda: self.file_view.selectAll()),
+            ("F2", lambda: self.file_view.rename_selected_item()),
+            ("Delete", lambda: self.file_view.delete_selected_items()),
+            (
+                "F5",
+                lambda: self.file_view.load_directory(
+                    self.file_view.current_path,
+                    add_history=False
+                )
+            )
         ]
 
-        for key, callback in navigation_shortcuts:
-            shortcut = QShortcut(QKeySequence(key), self)
+        navigation_shortcuts = [
+            ("Alt+Left", lambda: self.file_view.go_back()),
+            ("Alt+Right", lambda: self.file_view.go_forward()),
+            ("Alt+Home", lambda: self.file_view.go_home()),
+            ("Ctrl+L", self.focus_address_bar),
+            ("Ctrl+H", lambda: self.file_view.toggle_hidden_files()),
+            ("Ctrl+Shift+N", lambda: self.file_view.create_folder()),
+            ("Ctrl+Shift+T", lambda: self.file_view.create_file()),
+            ("Alt+Up", lambda: self.file_view.go_up()),
+            ("Ctrl+T", self.new_tab),
+            ("Ctrl+W", lambda: self.close_tab(self.tabs.currentIndex()))
+        ]
+
+        for key, callback in shortcuts + navigation_shortcuts:
+
+            shortcut = QShortcut(
+                QKeySequence(key),
+                self
+            )
+
+            shortcut.setContext(
+                Qt.ShortcutContext.WindowShortcut
+            )
+
             shortcut.activated.connect(callback)
+
             self.file_shortcuts.append(shortcut)
 
     def focus_address_bar(self):
