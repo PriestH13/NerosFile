@@ -1,6 +1,6 @@
 
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog, QApplication
-from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo
+from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo, QMimeData
 from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence
 from pathlib import Path
 from app.context_menu import ContextMenu
@@ -16,6 +16,21 @@ class FileView(QListWidget):
 
     navigation_changed = Signal(bool,bool)
     path_changed = Signal(str)
+
+    def mimeData(self, items):
+
+        mime_data = QMimeData()
+
+        urls = [
+            QUrl.fromLocalFile(
+                str(Path(item.data(Qt.ItemDataRole.UserRole)).absolute())
+            )
+            for item in items
+        ]
+
+        mime_data.setUrls(urls)
+
+        return mime_data
 
     #Get file icon with QMimeDatabase.
     def get_file_icon(self, file_path):
@@ -68,6 +83,13 @@ class FileView(QListWidget):
 
         #Selection mode.
         self.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        # Drag and Drop configuration
+        self.setDragEnabled(True)
+        self.setAcceptDrops(True)
+        self.setDropIndicatorShown(True)
+        self.setDragDropMode(QListWidget.DragDropMode.DragDrop)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+
         self.itemDoubleClicked.connect(self.open_folder)
 
         self.show_hidden_files = False
@@ -350,6 +372,97 @@ class FileView(QListWidget):
                 "File operation errors",
                 "\n".join(errors)
             )
+
+    
+    def dragEnterEvent(self, event):
+
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+
+    def dragMoveEvent(self, event):
+
+        if not event.mimeData().hasUrls():
+            event.ignore()
+            return
+
+        item = self.itemAt(event.position().toPoint())
+
+        if item is None:
+            event.acceptProposedAction()
+            return
+
+        destination = Path(
+            item.data(Qt.ItemDataRole.UserRole)
+        )
+
+        if destination.is_dir():
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+
+    def dropEvent(self, event):
+
+        if not event.mimeData().hasUrls():
+            event.ignore()
+            return
+
+        item = self.itemAt(event.position().toPoint())
+
+        if item is not None:
+            destination_directory = Path(
+                item.data(Qt.ItemDataRole.UserRole)
+            )
+        else:
+            destination_directory = self.current_path
+
+        if not destination_directory.is_dir():
+            event.ignore()
+            return
+
+        paths = [
+            Path(url.toLocalFile())
+            for url in event.mimeData().urls()
+            if url.isLocalFile()
+        ]
+
+        if not paths:
+            event.ignore()
+            return
+
+        if event.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier:
+            operation = "copy"
+        else:
+            operation = "cut"
+
+        errors, remaining_paths = self.transfer_manager.transfer(
+            paths,
+            destination_directory,
+            operation
+        )
+
+        event.setDropAction(
+            Qt.DropAction.CopyAction
+            if operation == "copy"
+            else Qt.DropAction.MoveAction
+        )
+        event.accept()
+
+        self.load_directory(
+            self.current_path,
+            add_history=False
+        )
+
+        if errors:
+            QMessageBox.warning(
+                self,
+                "Drag and Drop errors",
+                "\n".join(errors)
+            )
+        
     
     #Add Back. ←
     def go_back(self):

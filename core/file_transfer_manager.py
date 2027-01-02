@@ -1,6 +1,8 @@
+
 from pathlib import Path
 from core.file_operations import FileOperations
 from core.clipboard_manager import ClipboardManager
+
 
 class FileTransferManager:
 
@@ -14,20 +16,14 @@ class FileTransferManager:
     def cut(self, paths):
         self.clipboard_manager.cut_paths(paths)
 
-    def paste(self, destination_directory):
+    def transfer(self, paths, destination_directory, operation):
 
-        clipboard_paths = self.clipboard_manager.get_paths()
-        if not clipboard_paths:
-            return []
-
-        operation = self.clipboard_manager.get_operation()
+        destination_directory = Path(destination_directory)
 
         errors = []
         remaining_paths = []
 
-        destination_directory = Path(destination_directory)
-
-        for source in clipboard_paths:
+        for source in paths:
             source = Path(source)
             destination = destination_directory / source.name
 
@@ -40,17 +36,38 @@ class FileTransferManager:
                         source,
                         destination
                     )
-                else:
+
+                elif operation == "copy":
                     self.file_operations.copy_item(
                         source,
                         destination
                     )
 
-            except (OSError, ValueError) as error:
+                else:
+                    raise ValueError("Invalid transfer operation.")
+
+            except (OSError, ValueError, NotImplementedError) as error:
                 errors.append(f"{source.name}: {error}")
 
                 if operation == "cut":
                     remaining_paths.append(source)
+
+        return errors, remaining_paths
+
+    def paste(self, destination_directory):
+
+        clipboard_paths = self.clipboard_manager.get_paths()
+
+        if not clipboard_paths:
+            return []
+
+        operation = self.clipboard_manager.get_operation()
+
+        errors, remaining_paths = self.transfer(
+            clipboard_paths,
+            destination_directory,
+            operation
+        )
 
         if operation == "cut":
             if remaining_paths:
@@ -59,5 +76,3 @@ class FileTransferManager:
                 self.clipboard_manager.clear()
 
         return errors
-        
-
