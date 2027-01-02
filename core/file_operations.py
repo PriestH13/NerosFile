@@ -55,11 +55,11 @@ class FileOperations:
                 "Cannot copy or move a folder inside itself."
             )
 
+
     def copy_item(self, source, destination):
 
         source = Path(source)
         destination = Path(destination)
-        
 
         if not source.exists() and not source.is_symlink():
             raise FileNotFoundError(source)
@@ -67,40 +67,41 @@ class FileOperations:
         if not destination.parent.is_dir():
             raise NotADirectoryError(destination.parent)
 
-
-
         self._validate_directory_operation(source, destination)
 
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
 
-        if source.is_dir() and not source.is_symlink():
-            try:
-                shutil.copytree(source, destination, symlinks=True)
-            except OSError:
-                if destination.exists():
-                    shutil.rmtree(destination)
-                raise
+        temporary_path = self._get_temporary_path(destination)
 
-        elif source.is_symlink():
-            try:
+        try:
+            if source.is_dir() and not source.is_symlink():
+                shutil.copytree(source, temporary_path, symlinks=True)
+
+            elif source.is_symlink():
                 shutil.copy2(
                     source,
-                    destination,
+                    temporary_path,
                     follow_symlinks=False
                 )
-            except OSError:
-                if destination.exists() or destination.is_symlink():
-                    destination.unlink()
-                raise
 
-        else:
+            else:
+                shutil.copy2(source, temporary_path)
+
+            self._rename_without_overwrite(
+                temporary_path,
+                destination
+            )
+
+        except Exception:
             try:
-                shutil.copy2(source, destination)
+                if temporary_path.exists() or temporary_path.is_symlink():
+                    self.delete_item(temporary_path)
             except OSError:
-                if destination.exists() or destination.is_symlink():
-                    destination.unlink()
-                raise
+                pass
+
+            raise
+
 
     def _rename_without_overwrite(self, source, destination):
 
