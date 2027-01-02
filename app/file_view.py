@@ -1,7 +1,7 @@
 
 from PySide6.QtWidgets import QListWidget, QListWidgetItem ,QMessageBox , QInputDialog, QApplication
-from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo, QMimeData
-from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence , QPixmap , QImageReader, QPixmapCache
+from PySide6.QtCore import QSize, Qt , Signal, QUrl , QMimeDatabase, QFileInfo, QMimeData, QObject, QRunnable, QThreadPool
+from PySide6.QtGui import QIcon, QDesktopServices , QShortcut, QKeySequence , QPixmap , QImageReader, QPixmapCache,QImage
 from pathlib import Path
 from app.context_menu import ContextMenu
 from datetime import datetime
@@ -11,6 +11,31 @@ from app.properties_dialog import PropertiesDialog
 from app.selection_manager import SelectionManager
 from core.navigation_manager import NavigationManager
 from core.file_transfer_manager import FileTransferManager
+
+class ThumbnailSignals(QObject):
+    finished = Signal(str, int, QImage)
+
+class ThumbnailWorker(QRunnable):
+
+    def __init__(self, file_path, generation):
+        super().__init__()
+
+        self.file_path = str(file_path)
+        self.generation = generation
+        self.signals = ThumbnailSignals()
+
+    def run(self):
+
+        reader = QImageReader(self.file_path)
+        reader.setScaledSize(QSize(64, 64))
+
+        image = reader.read()
+
+        self.signals.finished.emit(
+            self.file_path,
+            self.generation,
+            image
+        )
 
 class FileView(QListWidget):
 
@@ -80,10 +105,61 @@ class FileView(QListWidget):
 
         return QIcon(pixmap)
 
+    def update_thumbnail(self, file_path, generation, image):
+
+        if generation != self.thumbnail_generation:
+            return
+
+        item = self.thumbnail_items.get(file_path)
+
+        if item is None or image.isNull():
+            return
+
+        pixmap = QPixmap.fromImage(image)
+
+        try:
+            cache_key = f"{Path(file_path).resolve()}_{Path(file_path).stat().st_mtime_ns}"
+        except OSError:
+            return
+
+        QPixmapCache.insert(cache_key, pixmap)
+        item.setIcon(QIcon(pixmap))
+
+    def request_thumbnail(self, file_path, item):
+
+        file_path = Path(file_path)
+
+        try:
+            cache_key = f"{file_path.resolve()}_{file_path.stat().st_mtime_ns}"
+        except OSError:
+            item.setIcon(self.get_file_icon(file_path))
+            return
+
+        cached_pixmap = QPixmapCache.find(cache_key)
+
+        if cached_pixmap is not None:
+            item.setIcon(QIcon(cached_pixmap))
+            return
+
+        item.setIcon(self.get_file_icon(file_path))
+
+        self.thumbnail_items[str(file_path)] = item
+
+        worker = ThumbnailWorker(
+            file_path,
+            self.thumbnail_generation
+        )
+
+        worker.signals.finished.connect(self.update_thumbnail)
+        self.thumbnail_pool.start(worker)
+
     def __init__(self):
         super().__init__()
 
         QPixmapCache.setCacheLimit(100 * 1024)  #100 MB
+        self.thumbnail_pool = QThreadPool.globalInstance()
+        self.thumbnail_generation = 0
+        self.thumbnail_items = {}
 
         self.file_manager= FileManager()
         self.sort_by = "name"
@@ -176,6 +252,8 @@ class FileView(QListWidget):
         # Update navigation history
         if add_history:
             self.navigation_manager.add_path(path)
+            self.thumbnail_generation += 1
+            self.thumbnail_items.clear()
 
 
         self.clear()
@@ -189,7 +267,7 @@ class FileView(QListWidget):
                 item.setIcon(QIcon.fromTheme("folder"))
 
             elif entry.is_file():
-                item.setIcon(self.get_thumbnail(entry))
+                item.setIcon(self.get_file_icon(entry))
 
             else:
                 continue
@@ -200,6 +278,8 @@ class FileView(QListWidget):
             )
 
             self.addItem(item)
+            if entry.is_file():
+                self.request_thumbnail(entry, item)
 
         # Update current directory
         self.current_path = path
