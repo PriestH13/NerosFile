@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget,QLabel,QTabWidget, QFrame, QSizePolicy
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt , QSize
 from PySide6.QtGui import QShortcut, QKeySequence ,QPixmap, QImageReader
+from PySide6.QtPdf import QPdfDocument
 
 from app.sidebar import Sidebar
 from app.file_view import FileView
@@ -72,6 +73,7 @@ class MainWindow(QMainWindow):
 
         self.preview_title = QLabel("Preview")
         self.preview_content = QLabel("Select a file to preview")
+        self.pdf_document = QPdfDocument(self)
 
         self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_content.setWordWrap(True)
@@ -211,6 +213,7 @@ class MainWindow(QMainWindow):
         )
 
         self.toolbar.sort_button.blockSignals(False)
+        self.show_preview()
 
 
     def update_tab_path(self, view, path):
@@ -238,6 +241,7 @@ class MainWindow(QMainWindow):
 
         if view is self.file_view:
             self.update_status_bar()
+            self.show_preview()
 
     def update_navigation_buttons(self, can_go_back, can_go_forward):
         self.back_button.setEnabled(can_go_back)
@@ -313,6 +317,7 @@ class MainWindow(QMainWindow):
             
 
     def show_preview(self):
+        self.preview_pixmap = QPixmap()
 
         self.preview_content.clear()
 
@@ -329,7 +334,51 @@ class MainWindow(QMainWindow):
         if not file_path.is_file():
             self.preview_content.setText("No preview available")
             return
+        # PDF preview
+        if file_path.suffix.lower() == ".pdf":
 
+            error = self.pdf_document.load(str(file_path))
+
+            if error != QPdfDocument.Error.None_:
+                self.preview_content.setText("Unable to load PDF")
+                return
+
+            if self.pdf_document.pageCount() == 0:
+                self.preview_content.setText("Empty PDF")
+                return
+
+            page_image = self.pdf_document.render(
+                0,
+                QSize(600, 800)
+            )
+
+            if page_image.isNull():
+                self.preview_content.setText("Unable to render PDF")
+                return
+
+            self.preview_pixmap = QPixmap.fromImage(page_image)
+
+            self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.update_preview_size()
+
+            return
+
+        if file_path.suffix.lower() in (".txt", ".md", ".py", ".json", ".log", ".csv"):
+            try:
+                with file_path.open("r", encoding="utf-8", errors="replace") as file:
+                    content = file.read(10000)
+
+                self.preview_content.setText(content)
+                self.preview_content.setAlignment(
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                )
+                return
+
+            except OSError:
+                self.preview_content.setText("Unable to read file")
+                return
+
+        # Image preview
         reader = QImageReader(str(file_path))
 
         if not reader.canRead():
@@ -344,6 +393,7 @@ class MainWindow(QMainWindow):
 
         self.preview_pixmap = QPixmap.fromImage(image)
 
+        self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.update_preview_size()
 
     def resizeEvent(self, event):
