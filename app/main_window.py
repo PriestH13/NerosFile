@@ -1,6 +1,6 @@
-from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget,QLabel,QTabWidget
+from PySide6.QtWidgets import QMainWindow, QPushButton,QSplitter, QVBoxLayout,QWidget,QLabel,QTabWidget, QFrame, QSizePolicy
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QShortcut, QKeySequence
+from PySide6.QtGui import QShortcut, QKeySequence ,QPixmap, QImageReader
 
 from app.sidebar import Sidebar
 from app.file_view import FileView
@@ -45,9 +45,15 @@ class MainWindow(QMainWindow):
         self.navigation_layout.addWidget(self.home_button)
         self.navigation_layout.addWidget(self.up_button)
 
-        self.navigation_layout.addWidget(self.address_bar)
+        for button in (
+            self.back_button,
+            self.forward_button,
+            self.home_button,
+            self.up_button
+        ):
+            button.setMaximumHeight(30)
 
-        self.navigation_layout.addStretch()
+        self.navigation_layout.addWidget(self.address_bar)
 
         #Creation orientation horizontal splitter
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -57,6 +63,25 @@ class MainWindow(QMainWindow):
 
         #Creation empty area
         self.file_view = FileView()
+
+        self.preview_panel = QFrame()
+        self.preview_panel.setMinimumWidth(200)
+        self.preview_panel.setMaximumWidth(350)
+
+        self.preview_layout = QVBoxLayout(self.preview_panel)
+
+        self.preview_title = QLabel("Preview")
+        self.preview_content = QLabel("Select a file to preview")
+
+        self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_content.setWordWrap(True)
+        self.preview_content.setMinimumSize(150, 150)
+
+        self.preview_content.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
+
+        self.preview_layout.addWidget(self.preview_title)
+        self.preview_layout.addWidget(self.preview_content, 1)
+        self.preview_layout.addStretch()
 
         self.tabs = QTabWidget()
         self.tabs.setTabsClosable(True)
@@ -77,8 +102,9 @@ class MainWindow(QMainWindow):
         #Creation sidebar + clicck
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(self.tabs)
+        self.splitter.addWidget(self.preview_panel)
 
-        self.splitter.setSizes([220, 980])
+        self.splitter.setSizes([220, 780, 200])
 
         #back button home and forward button
         self.back_button.clicked.connect(lambda: self.file_view.go_back())        
@@ -103,6 +129,7 @@ class MainWindow(QMainWindow):
 
         self.file_view.itemSelectionChanged.connect(self.update_status_bar)
         self.file_view.path_changed.connect(lambda path: self.update_status_bar())
+        self.file_view.itemSelectionChanged.connect(self.show_preview)
 
         self.update_status_bar()
 
@@ -285,3 +312,52 @@ class MainWindow(QMainWindow):
         self.selection_label.setText(f"Selected: {selected_items}")
             
 
+    def show_preview(self):
+
+        self.preview_content.clear()
+
+        selected_items = self.file_view.selectedItems()
+
+        if len(selected_items) != 1:
+            self.preview_content.setText("Select one image")
+            return
+
+        file_path = Path(
+            selected_items[0].data(Qt.ItemDataRole.UserRole)
+        )
+
+        if not file_path.is_file():
+            self.preview_content.setText("No preview available")
+            return
+
+        reader = QImageReader(str(file_path))
+
+        if not reader.canRead():
+            self.preview_content.setText("Preview not available")
+            return
+
+        image = reader.read()
+
+        if image.isNull():
+            self.preview_content.setText("Unable to load image")
+            return
+
+        self.preview_pixmap = QPixmap.fromImage(image)
+
+        self.update_preview_size()
+
+    def resizeEvent(self, event):
+
+        super().resizeEvent(event)
+        self.update_preview_size()
+
+    def update_preview_size(self):
+
+        if not hasattr(self, "preview_pixmap"):
+            return
+
+        if self.preview_pixmap.isNull():
+            return
+
+        self.preview_content.setPixmap(
+            self.preview_pixmap.scaled(self.preview_content.contentsRect().size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
