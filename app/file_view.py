@@ -13,7 +13,7 @@ from core.navigation_manager import NavigationManager
 from core.file_transfer_manager import FileTransferManager
 
 class ThumbnailSignals(QObject):
-    finished = Signal(str, int, QImage)
+    finished = Signal(object, str, int, QImage)
 
 class ThumbnailWorker(QRunnable):
 
@@ -27,11 +27,20 @@ class ThumbnailWorker(QRunnable):
     def run(self):
 
         reader = QImageReader(self.file_path)
-        reader.setScaledSize(QSize(64, 64))
+        original_size = reader.size()
 
+        if original_size.isValid():
+            scaled_size = original_size.scaled(
+                QSize(64, 64),
+                Qt.AspectRatioMode.KeepAspectRatio
+            )
+
+            reader.setScaledSize(scaled_size)
+            
         image = reader.read()
 
         self.signals.finished.emit(
+            self,
             self.file_path,
             self.generation,
             image
@@ -92,7 +101,14 @@ class FileView(QListWidget):
             return QIcon(cached_pixmap)
 
         reader = QImageReader(str(file_path))
-        reader.setScaledSize(QSize(64, 64))
+        original_size = reader.size()
+
+        if original_size.isValid():
+            scaled_size = original_size.scaled(
+                QSize(64, 64),
+                Qt.AspectRatioMode.KeepAspectRatio
+            )
+            reader.setScaledSize(scaled_size)
 
         image = reader.read()
 
@@ -105,7 +121,9 @@ class FileView(QListWidget):
 
         return QIcon(pixmap)
 
-    def update_thumbnail(self, file_path, generation, image):
+    def update_thumbnail(self, worker, file_path, generation, image):
+
+        self.thumbnail_workers.discard(worker)
 
         if generation != self.thumbnail_generation:
             return
@@ -124,6 +142,7 @@ class FileView(QListWidget):
 
         QPixmapCache.insert(cache_key, pixmap)
         item.setIcon(QIcon(pixmap))
+        self.viewport().update(self.visualItemRect(item))
 
     def request_thumbnail(self, file_path, item):
 
@@ -150,6 +169,7 @@ class FileView(QListWidget):
             self.thumbnail_generation
         )
 
+        self.thumbnail_workers.add(worker)
         worker.signals.finished.connect(self.update_thumbnail)
         self.thumbnail_pool.start(worker)
 
@@ -158,6 +178,7 @@ class FileView(QListWidget):
 
         QPixmapCache.setCacheLimit(100 * 1024)  #100 MB
         self.thumbnail_pool = QThreadPool.globalInstance()
+        self.thumbnail_workers = set()
         self.thumbnail_generation = 0
         self.thumbnail_items = {}
 
@@ -252,8 +273,9 @@ class FileView(QListWidget):
         # Update navigation history
         if add_history:
             self.navigation_manager.add_path(path)
-            self.thumbnail_generation += 1
-            self.thumbnail_items.clear()
+
+        self.thumbnail_generation += 1
+        self.thumbnail_items.clear()
 
 
         self.clear()
@@ -279,7 +301,7 @@ class FileView(QListWidget):
 
             self.addItem(item)
             if entry.is_file():
-                self.request_thumbnail(entry, item)
+                item.setIcon(self.get_thumbnail(entry))
 
         # Update current directory
         self.current_path = path
