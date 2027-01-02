@@ -28,7 +28,7 @@ class FileManager:
                 self.operations.delete_item(item_path)
 
             except OSError as error:
-                errors.append(f"{item_path.name}: {error}")
+                errors.append(f"{item_path}: {error}")
 
         return errors
 

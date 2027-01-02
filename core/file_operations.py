@@ -1,6 +1,8 @@
 import os
 import shutil
 from pathlib import Path
+import uuid
+import ctypes
 
 
 class FileOperations:
@@ -59,12 +61,13 @@ class FileOperations:
         destination = Path(destination)
         
 
+        if not source.exists() and not source.is_symlink():
+            raise FileNotFoundError(source)
 
         if not destination.parent.is_dir():
             raise NotADirectoryError(destination.parent)
 
-        if not source.exists() and not source.is_symlink():
-            raise FileNotFoundError(source)
+
 
         self._validate_directory_operation(source, destination)
 
@@ -72,27 +75,105 @@ class FileOperations:
             raise FileExistsError(destination)
 
         if source.is_dir() and not source.is_symlink():
-            shutil.copytree(source, destination, symlinks=True)
+            try:
+                shutil.copytree(source, destination, symlinks=True)
+            except OSError:
+                if destination.exists():
+                    shutil.rmtree(destination)
+                raise
 
         elif source.is_symlink():
-            shutil.copy2(
-                source,
-                destination,
-                follow_symlinks=False
-            )
+            try:
+                shutil.copy2(
+                    source,
+                    destination,
+                    follow_symlinks=False
+                )
+            except OSError:
+                if destination.exists() or destination.is_symlink():
+                    destination.unlink()
+                raise
 
         else:
-            shutil.copy2(source, destination)
+            try:
+                shutil.copy2(source, destination)
+            except OSError:
+                if destination.exists() or destination.is_symlink():
+                    destination.unlink()
+                raise
+
+    def _rename_without_overwrite(self, source, destination):
+
+        source = Path(source)
+        destination = Path(destination)
+
+        if os.name == "nt":
+            os.rename(source, destination)
+
+        elif os.name == "posix" and os.uname().sysname == "Linux":
+
+            try:
+                libc = ctypes.CDLL(None, use_errno=True)
+            except OSError as error:
+                raise NotImplementedError(
+                    "Unable to load the C library required for renameat2."
+                ) from error
+
+            try:
+                renameat2 = libc.renameat2
+            except AttributeError:
+                raise NotImplementedError(
+                    "renameat2 is not available on this system."
+                )
+            renameat2.argtypes = [
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_uint
+            ]
+            renameat2.restype = ctypes.c_int
+
+            result = renameat2(
+                -100,
+                os.fsencode(source),
+                -100,
+                os.fsencode(destination),
+                1
+            )
+
+            if result != 0:
+                error_code = ctypes.get_errno()
+                raise OSError(
+                    error_code,
+                    os.strerror(error_code),
+                    str(destination)
+                )
+
+        else:
+            raise NotImplementedError(
+                "Atomic no-overwrite rename is not supported on this OS."
+            )
+
+
+    def _get_temporary_path(self, destination):
+
+        destination = Path(destination)
+
+        temporary_name = (
+            f".{destination.name}.{uuid.uuid4().hex}.tmp"
+        )
+
+        return destination.with_name(temporary_name)
 
     def move_item(self, source, destination):
 
         source = Path(source)
         destination = Path(destination)
 
-
         if not source.exists() and not source.is_symlink():
             raise FileNotFoundError(source)
-        
+
         self._validate_directory_operation(source, destination)
 
         if not destination.parent.is_dir():
@@ -101,7 +182,23 @@ class FileOperations:
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
 
-        shutil.move(str(source), str(destination))
+        temporary_path = self._get_temporary_path(destination)
+
+        try:
+            self.copy_item(source, temporary_path)
+
+            self._rename_without_overwrite(temporary_path, destination)
+
+            self.delete_item(source)
+
+        except Exception:
+            try:
+                if temporary_path.exists() or temporary_path.is_symlink():
+                    self.delete_item(temporary_path)
+            except OSError:
+                pass
+
+            raise
 
     def rename_item(self, item_path, new_name):
 
